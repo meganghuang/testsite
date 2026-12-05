@@ -22,6 +22,7 @@
   var ctx = canvas.getContext("2d");
 
   var SILHOUETTE = "#e2e4ea";       // solid light grey, colour-picked from the page
+  var SIZE = 1.18;                  // overall silhouette scale
 
   var PATHS = [
     { // enters lower right, sweeps up across the page, exits past the nav
@@ -218,7 +219,7 @@
           sFrac: old ? old.sFrac : st,
           s: (old ? old.sFrac : st) * poly.total,
           phase: old ? old.phase : n * 1.7,
-          span: Math.max(110, Math.min(280, P.span * W)) * P.sizes[j],
+          span: Math.max(110, Math.min(280, P.span * W)) * P.sizes[j] * SIZE,
           speed: P.speed,
           beat: P.beat
         });
