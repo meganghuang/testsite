@@ -21,7 +21,7 @@
   if (!canvas || !canvas.getContext) return;
   var ctx = canvas.getContext("2d");
 
-  var INK = "120,140,175";          // silhouette tint over the page background
+  var SILHOUETTE = "#e2e4ea";       // solid light grey, colour-picked from the page
 
   var PATHS = [
     { // enters lower right, sweeps up across the page, exits past the nav
@@ -38,7 +38,7 @@
       [0.6378, 0.1076],
       [0.2294, -0.2448]
       ],
-      span: 0.155, alpha: 0.13, speed: 37.4, beat: 0.20, start: 0.367
+      span: 0.155, speed: 37.4, beat: 0.20, starts: [0.367, 0.867], sizes: [1.00, 0.86]
     },
     { // enters at the top, curves down behind the portrait, exits bottom right
       knots: [
@@ -54,7 +54,7 @@
       [0.8012, 0.9637],
       [0.9323, 1.2440]
       ],
-      span: 0.172, alpha: 0.17, speed: 31.2, beat: 0.17, start: 0.697
+      span: 0.172, speed: 31.2, beat: 0.17, starts: [0.697, 0.197], sizes: [1.00, 0.89]
     }
   ];
 
@@ -99,26 +99,26 @@
       ctx.lineTo(trailEdge(t) + sweep, y);
     }
     ctx.closePath();
-    ctx.fill();
 
     var k = 1 - 0.0104 * a;                     // the two cephalic fins
-    for (var s = -1; s <= 1; s += 2) {
-      ctx.beginPath();
-      for (i = 0; i < FIN.length; i++) {
-        if (i === 0) ctx.moveTo(FIN[i][0], s * FIN[i][1] * k);
-        else ctx.lineTo(FIN[i][0], s * FIN[i][1] * k);
-      }
-      ctx.closePath();
-      ctx.fill();
+    for (i = 0; i < FIN.length; i++) {          // +y fin, listed order
+      if (i === 0) ctx.moveTo(FIN[i][0], FIN[i][1] * k);
+      else ctx.lineTo(FIN[i][0], FIN[i][1] * k);
     }
+    ctx.closePath();
+    for (i = FIN.length - 1; i >= 0; i--) {     // -y fin, reversed to match winding
+      if (i === FIN.length - 1) ctx.moveTo(FIN[i][0], -FIN[i][1] * k);
+      else ctx.lineTo(FIN[i][0], -FIN[i][1] * k);
+    }
+    ctx.closePath();
 
     var bend = 0.10 * f;                        // whip tail, trails the beat
-    ctx.beginPath();
-    ctx.moveTo(-0.46, -0.055);
-    ctx.quadraticCurveTo(-0.82, bend * 0.4, -1.165, bend);
-    ctx.quadraticCurveTo(-0.82, bend * 0.4 + 0.014, -0.46, 0.055);
+    ctx.moveTo(-0.46, 0.055);
+    ctx.quadraticCurveTo(-0.82, bend * 0.4 + 0.014, -1.165, bend);
+    ctx.quadraticCurveTo(-0.82, bend * 0.4, -0.46, -0.055);
     ctx.closePath();
-    ctx.fill();
+
+    ctx.fill();                                 // single fill: no seams where parts meet
   }
 
   /* ---------- path sampling ---------- */
@@ -177,18 +177,26 @@
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    rays = PATHS.map(function (P, i) {
+    var prev = rays, out = [], n = 0;
+    PATHS.forEach(function (P) {
       var knots = P.knots.map(function (k) { return [k[0] * W, k[1] * H]; });
-      var poly = buildPolyline(knots);
-      return {
-        poly: poly,
-        s: (rays[i] ? rays[i].sFrac : P.start) * poly.total,
-        sFrac: rays[i] ? rays[i].sFrac : P.start,
-        phase: rays[i] ? rays[i].phase : i * 2.1,
-        span: Math.max(110, Math.min(280, P.span * W)),
-        alpha: P.alpha, speed: P.speed, beat: P.beat
-      };
+      var poly = buildPolyline(knots);             // one polyline, shared by its rays
+      P.starts.forEach(function (st, j) {
+        var old = prev[n];
+        out.push({
+          poly: poly,
+          sFrac: old ? old.sFrac : st,
+          s: (old ? old.sFrac : st) * poly.total,
+          phase: old ? old.phase : n * 1.7,
+          span: Math.max(110, Math.min(280, P.span * W)) * P.sizes[j],
+          speed: P.speed,
+          beat: P.beat
+        });
+        n++;
+      });
     });
+    rays = out;
+
     render();
   }
 
@@ -205,7 +213,7 @@
       ctx.translate(p.x, p.y);
       ctx.rotate(p.heading);
       ctx.scale(r.span / 2, r.span / 2);
-      ctx.fillStyle = "rgba(" + INK + "," + r.alpha + ")";
+      ctx.fillStyle = SILHOUETTE;
       mantaPath(f);
       ctx.restore();
     }
