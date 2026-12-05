@@ -62,50 +62,61 @@
                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var W = 0, H = 0, dpr = 1, rays = [], last = 0, running = false;
 
-  /* ---------- shape, in units of half a wingspan ---------- */
+  /* ---------- shape, in units of half a wingspan ----------
+     Edge profiles are fifth-order fits to a dorsal-view manta outline:
+     the leading edge bulges forward at the shoulder then rakes back to a
+     blunt tip, the trailing edge sweeps strongly forward, which is what
+     gives the wing its crescent. Max residual 0.035 and 0.020 of a
+     half-span respectively. -------------------------------------------- */
 
-  function leadEdge(t) {                        // front edge, swept back
-    var s = Math.max(0, (Math.abs(t) - 0.16) / 0.84);
-    return 0.45 - Math.pow(s, 1.15);
+  function leadEdge(t) {
+    var a = Math.abs(t);
+    return 0.44714 + a * (1.46602 + a * (-10.73814 + a * (22.99995 + a * (-20.74352 + a * 6.81915))));
   }
-  function chord(t) {                           // front-to-back depth of the wing
-    return 0.87 * Math.pow(1 - Math.abs(t), 1.30);
+  function trailEdge(t) {
+    var a = Math.abs(t);
+    return -0.49542 + a * (0.39576 + a * (3.01682 + a * (-9.88403 + a * (11.95195 + a * -4.83966))));
   }
+
+  var FIN = [[0.490, 0.200], [0.530, 0.190], [0.575, 0.165], [0.591, 0.140],
+             [0.565, 0.112], [0.520, 0.088], [0.480, 0.080]];
 
   function mantaPath(f) {
-    var N = 44, a = Math.abs(f), i, t, y, sweep;
-    ctx.beginPath();
-    for (i = 0; i <= N; i++) {                  // leading edge, tip to tip
+    var N = 60, a = Math.abs(f), i, t, y, sweep;
+
+    ctx.beginPath();                            // disc: leading edge out, trailing edge back
+    for (i = 0; i <= N; i++) {
       t = -1 + (2 * i) / N;
       y = t * (1 - 0.26 * a * t * t);
       sweep = -0.17 * a * t * t;
       if (i === 0) ctx.moveTo(leadEdge(t) + sweep, y);
       else ctx.lineTo(leadEdge(t) + sweep, y);
     }
-    for (i = N; i >= 0; i--) {                  // trailing edge, back again
+    for (i = N; i >= 0; i--) {
       t = -1 + (2 * i) / N;
       y = t * (1 - 0.26 * a * t * t);
       sweep = -0.17 * a * t * t;
-      ctx.lineTo(leadEdge(t) - chord(t) + sweep, y);
+      ctx.lineTo(trailEdge(t) + sweep, y);
     }
     ctx.closePath();
     ctx.fill();
 
-    for (i = -1; i <= 1; i += 2) {              // the two cephalic fins
-      var by = i * 0.16 * (1 - 0.0067 * a);
+    var k = 1 - 0.0104 * a;                     // the two cephalic fins
+    for (var s = -1; s <= 1; s += 2) {
       ctx.beginPath();
-      ctx.moveTo(0.44, by - i * 0.02);
-      ctx.quadraticCurveTo(0.64, i * 0.185, 0.70, i * 0.23);
-      ctx.quadraticCurveTo(0.58, i * 0.225, 0.42, i * 0.205);
+      for (i = 0; i < FIN.length; i++) {
+        if (i === 0) ctx.moveTo(FIN[i][0], s * FIN[i][1] * k);
+        else ctx.lineTo(FIN[i][0], s * FIN[i][1] * k);
+      }
       ctx.closePath();
       ctx.fill();
     }
 
-    var bend = 0.12 * f;                        // whip tail, trails the beat
+    var bend = 0.10 * f;                        // whip tail, trails the beat
     ctx.beginPath();
-    ctx.moveTo(-0.42, -0.05);
-    ctx.quadraticCurveTo(-0.95, bend * 0.45, -1.45, bend);
-    ctx.quadraticCurveTo(-0.95, bend * 0.45 + 0.018, -0.42, 0.05);
+    ctx.moveTo(-0.46, -0.055);
+    ctx.quadraticCurveTo(-0.82, bend * 0.4, -1.165, bend);
+    ctx.quadraticCurveTo(-0.82, bend * 0.4 + 0.014, -0.46, 0.055);
     ctx.closePath();
     ctx.fill();
   }
