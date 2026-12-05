@@ -1,12 +1,16 @@
 /* --------------------------------------------------------------------------
-   Drifting manta rays -- background ambience for the home page.
+   Two manta rays gliding along the paths drawn on the design mockup.
 
-   The silhouette is a parametric outline, not stored artwork. For each point
+   The silhouette is a parametric outline, not stored artwork: for each point
    t across the wingspan (-1 .. 1) the leading edge is swept back and the
-   trailing edge follows it at a tapering chord, which gives the delta body
-   and raked wingtips. The wingbeat foreshortens the span and lets the tips
-   lag behind the disc. Approach follows the per-animal samplers in
+   trailing edge follows at a tapering chord, giving the delta body and raked
+   wingtips. The wingbeat foreshortens the span and lets the tips lag behind
+   the disc. Shape approach follows the per-animal samplers in
    Ascii-Animals-extension by Pawan-webdeveloper (MIT).
+
+   PATHS are the two arrows from the mockup, traced from the drawing and
+   stored as viewport fractions, so they rescale with the window. Both run
+   from off-screen to off-screen, so the loop never shows a jump.
 
    No dependencies. Honours prefers-reduced-motion; pauses when tab hidden.
    -------------------------------------------------------------------------- */
@@ -17,15 +21,46 @@
   if (!canvas || !canvas.getContext) return;
   var ctx = canvas.getContext("2d");
 
-  var INK = "120,140,175";   // silhouette tint, laid over the page background
-  var NEAR_ALPHA = 0.17;     // foreground rays
-  var FAR_ALPHA = 0.07;      // background rays
+  var INK = "120,140,175";          // silhouette tint over the page background
+
+  var PATHS = [
+    { // enters lower right, sweeps up across the page, exits past the nav
+      knots: [
+      [1.1274, 0.8299],
+      [0.9989, 0.4435],
+      [0.9690, 0.3534],
+      [0.9298, 0.2894],
+      [0.8837, 0.2454],
+      [0.8333, 0.2151],
+      [0.7811, 0.1924],
+      [0.7294, 0.1710],
+      [0.6808, 0.1448],
+      [0.6378, 0.1076],
+      [0.4107, -0.0883]
+      ],
+      span: 0.155, alpha: 0.13, speed: 24, beat: 0.20, start: 0.14
+    },
+    { // enters at the top, curves down behind the portrait, exits bottom right
+      knots: [
+      [0.8055, -0.3981],
+      [0.7032, 0.0122],
+      [0.6742, 0.1282],
+      [0.6566, 0.1878],
+      [0.6414, 0.3318],
+      [0.6450, 0.4793],
+      [0.6675, 0.6155],
+      [0.7045, 0.7405],
+      [0.7508, 0.8560],
+      [0.8012, 0.9637],
+      [0.9626, 1.3088]
+      ],
+      span: 0.172, alpha: 0.17, speed: 21, beat: 0.17, start: 0.55
+    }
+  ];
+
   var reduce = window.matchMedia &&
                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   var W = 0, H = 0, dpr = 1, rays = [], last = 0, running = false;
-
-  function rand(a, b) { return a + Math.random() * (b - a); }
 
   /* ---------- shape, in units of half a wingspan ---------- */
 
@@ -75,32 +110,53 @@
     ctx.fill();
   }
 
-  /* ---------- population ---------- */
+  /* ---------- path sampling ---------- */
 
-  function makeRay() {
-    var z = Math.pow(Math.random(), 0.8);       // 0 far, 1 near
+  // Catmull-Rom through the knots, resampled to a polyline with arc lengths.
+  function buildPolyline(knots) {
+    var pts = [], i, j, u, p0, p1, p2, p3, u2, u3, STEPS = 24;
+    for (i = 0; i < knots.length - 1; i++) {
+      p0 = knots[Math.max(0, i - 1)];
+      p1 = knots[i];
+      p2 = knots[i + 1];
+      p3 = knots[Math.min(knots.length - 1, i + 2)];
+      for (j = 0; j < STEPS; j++) {
+        u = j / STEPS; u2 = u * u; u3 = u2 * u;
+        pts.push([
+          0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * u +
+                 (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * u2 +
+                 (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * u3),
+          0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * u +
+                 (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * u2 +
+                 (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * u3)
+        ]);
+      }
+    }
+    pts.push(knots[knots.length - 1].slice());
+
+    var cum = [0], total = 0;
+    for (i = 1; i < pts.length; i++) {
+      total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      cum.push(total);
+    }
+    return { pts: pts, cum: cum, total: total };
+  }
+
+  function at(poly, s) {                        // position + heading at arc length s
+    var c = poly.cum, lo = 0, hi = c.length - 1, mid;
+    s = ((s % poly.total) + poly.total) % poly.total;
+    while (hi - lo > 1) { mid = (lo + hi) >> 1; if (c[mid] <= s) lo = mid; else hi = mid; }
+    var a = poly.pts[lo], b = poly.pts[hi];
+    var seg = c[hi] - c[lo] || 1;
+    var k = (s - c[lo]) / seg;
     return {
-      z: z,
-      span: rand(150, 230) * (0.55 + 0.75 * z),
-      x: rand(-0.1, 1.1) * W,
-      y: rand(0.02, 0.98) * H,
-      heading: rand(0, Math.PI * 2),
-      target: 0,
-      speed: rand(7, 15) * (0.5 + 0.7 * z),     // px per second
-      phase: rand(0, Math.PI * 2),
-      beat: rand(0.16, 0.26),                   // wingbeats per second
-      wobble: rand(0.5, 1.4),
-      retarget: 0
+      x: a[0] + (b[0] - a[0]) * k,
+      y: a[1] + (b[1] - a[1]) * k,
+      heading: Math.atan2(b[1] - a[1], b[0] - a[0])
     };
   }
 
-  function populate() {
-    var n = Math.round(Math.min(7, Math.max(3, (W * H) / 260000))), i;
-    rays = [];
-    for (i = 0; i < n; i++) rays.push(makeRay());
-    rays.sort(function (p, q) { return p.z - q.z; });   // far ones drawn first
-    for (i = 0; i < rays.length; i++) rays[i].target = rays[i].heading;
-  }
+  /* ---------- setup ---------- */
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -109,44 +165,36 @@
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    populate();
-    if (reduce) render();
+
+    rays = PATHS.map(function (P, i) {
+      var knots = P.knots.map(function (k) { return [k[0] * W, k[1] * H]; });
+      var poly = buildPolyline(knots);
+      return {
+        poly: poly,
+        s: (rays[i] ? rays[i].sFrac : P.start) * poly.total,
+        sFrac: rays[i] ? rays[i].sFrac : P.start,
+        phase: rays[i] ? rays[i].phase : i * 2.1,
+        span: Math.max(110, Math.min(280, P.span * W)),
+        alpha: P.alpha, speed: P.speed, beat: P.beat
+      };
+    });
+    render();
   }
 
   /* ---------- loop ---------- */
-
-  function step(r, dt, t) {
-    if (t > r.retarget) {                       // choose a new drift direction
-      r.target = r.heading + rand(-0.7, 0.7);
-      r.retarget = t + rand(6, 14);
-    }
-    var d = r.target - r.heading;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    r.heading += d * Math.min(1, dt * 0.25);
-    r.heading += 0.045 * Math.sin(t * 0.21 * r.wobble + r.z * 9) * dt;
-
-    r.x += Math.cos(r.heading) * r.speed * dt;
-    r.y += Math.sin(r.heading) * r.speed * dt * 0.55;   // flatter than it is wide
-    r.phase += r.beat * Math.PI * 2 * dt;
-
-    var m = r.span;                             // wrap around the viewport
-    if (r.x < -m) r.x = W + m; else if (r.x > W + m) r.x = -m;
-    if (r.y < -m) r.y = H + m; else if (r.y > H + m) r.y = -m;
-  }
 
   function render() {
     ctx.clearRect(0, 0, W, H);
     for (var i = 0; i < rays.length; i++) {
       var r = rays[i];
-      var alpha = FAR_ALPHA + (NEAR_ALPHA - FAR_ALPHA) * r.z;
-      var s = Math.sin(r.phase);
-      var f = (s < 0 ? -1 : 1) * Math.pow(Math.abs(s), 0.75);  // dwell at full stroke
+      var p = at(r.poly, r.s);
+      var sn = Math.sin(r.phase);
+      var f = (sn < 0 ? -1 : 1) * Math.pow(Math.abs(sn), 0.75);  // dwell at full stroke
       ctx.save();
-      ctx.translate(r.x, r.y);
-      ctx.rotate(r.heading);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.heading);
       ctx.scale(r.span / 2, r.span / 2);
-      ctx.fillStyle = "rgba(" + INK + "," + alpha + ")";
+      ctx.fillStyle = "rgba(" + INK + "," + r.alpha + ")";
       mantaPath(f);
       ctx.restore();
     }
@@ -157,15 +205,19 @@
     var t = now / 1000;
     var dt = Math.min(0.05, last ? t - last : 0.016);
     last = t;
-    for (var i = 0; i < rays.length; i++) step(rays[i], dt, t);
+    for (var i = 0; i < rays.length; i++) {
+      var r = rays[i];
+      r.s = (r.s + r.speed * dt) % r.poly.total;
+      r.sFrac = r.s / r.poly.total;
+      r.phase += r.beat * Math.PI * 2 * dt;
+    }
     render();
     requestAnimationFrame(frame);
   }
 
   function start() {
     if (running || reduce) return;
-    running = true;
-    last = 0;
+    running = true; last = 0;
     requestAnimationFrame(frame);
   }
   function stop() { running = false; }
