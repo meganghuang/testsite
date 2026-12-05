@@ -101,8 +101,8 @@
     return -0.49542 + a * (0.39576 + a * (3.01682 + a * (-9.88403 + a * (11.95195 + a * -4.83966))));
   }
 
-  var FIN = [[0.467, 0.145], [0.515, 0.133], [0.548, 0.112], [0.555, 0.095],
-             [0.527, 0.072], [0.495, 0.058], [0.472, 0.055]];
+  var FIN = [[0.490, 0.200], [0.530, 0.190], [0.575, 0.165], [0.591, 0.140],
+             [0.565, 0.112], [0.520, 0.088], [0.480, 0.080]];
 
   function mantaPath(f) {
     var N = 60, a = Math.abs(f), i, t, y, sweep;
@@ -123,14 +123,21 @@
     }
     ctx.closePath();
 
-    var k = 1 - 0.0104 * a;                     // the two cephalic fins
-    for (i = 0; i < FIN.length; i++) {          // +y fin, listed order
-      if (i === 0) ctx.moveTo(FIN[i][0], FIN[i][1] * k);
+    /* The two cephalic fins. Every sub-path here must wind the SAME way as the
+       disc above (signed area positive), or the nonzero fill rule cancels the
+       overlap to winding 0 and the fin punches a hole in the head instead of
+       merging with it. The disc runs leading edge -y..+y then trailing edge
+       back, which is positive; FIN as listed is negative, so the +y fin is
+       emitted in reverse. Mirroring y flips the sign again, so the -y fin
+       takes the listed order. */
+    var k = 1 - 0.0104 * a;
+    for (i = FIN.length - 1; i >= 0; i--) {     // +y fin, reversed
+      if (i === FIN.length - 1) ctx.moveTo(FIN[i][0], FIN[i][1] * k);
       else ctx.lineTo(FIN[i][0], FIN[i][1] * k);
     }
     ctx.closePath();
-    for (i = FIN.length - 1; i >= 0; i--) {     // -y fin, reversed to match winding
-      if (i === FIN.length - 1) ctx.moveTo(FIN[i][0], -FIN[i][1] * k);
+    for (i = 0; i < FIN.length; i++) {          // -y fin, listed order
+      if (i === 0) ctx.moveTo(FIN[i][0], -FIN[i][1] * k);
       else ctx.lineTo(FIN[i][0], -FIN[i][1] * k);
     }
     ctx.closePath();
