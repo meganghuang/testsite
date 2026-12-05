@@ -12,7 +12,7 @@
     --nav-top:   #9dabc6;
     --nav-bottom:#afbbd0;
     --muted:     #a9b1ca;
-    --sans: "Helvetica Neue", Helvetica, Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --sans: "Avenir Next", Avenir, "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --serif: "Times New Roman", Times, Georgia, serif;
   }
   * { box-sizing: border-box; }
@@ -50,6 +50,8 @@
     flex: none;
   }
   .brand {
+    position: relative;
+    z-index: 1;
     font-size: 15px;
     font-weight: 700;
     letter-spacing: .06em;
@@ -58,13 +60,51 @@
   }
   nav { display: flex; gap: 28px; }
   nav a {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    height: 77px;
     font-size: 17px;
     letter-spacing: .01em;
     color: #000;
     text-decoration: none;
     opacity: .92;
   }
-  nav a:hover { opacity: 1; text-decoration: underline; }
+  nav a:hover, nav a:focus-visible { opacity: 1; }
+  nav a[aria-current="page"] { opacity: 1; font-weight: 700; }
+  nav a[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -10px;
+    width: 15px;
+    height: 15px;
+    margin-left: -7.5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* sliding hover highlight */
+  .nav-pill {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 0;
+    height: 36px;
+    margin-top: -18px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, .22);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition: left .3s cubic-bezier(.4, 0, .2, 1),
+                width .3s cubic-bezier(.4, 0, .2, 1),
+                opacity .18s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-pill { transition: opacity .18s ease; }
+  }
 
   /* ---------- main ---------- */
   main {
@@ -126,6 +166,14 @@
     header { height: auto; flex-direction: column; align-items: flex-start;
              gap: 12px; padding: 18px 24px; }
     nav { gap: 20px; flex-wrap: wrap; }
+    nav a { height: auto; }
+    nav a[aria-current="page"]::after {
+      position: static;
+      display: inline-block;
+      width: 8px; height: 8px;
+      margin: 0 0 2px 8px;
+      vertical-align: middle;
+    }
     main { flex-direction: column-reverse; align-items: center;
            padding: 48px 24px 56px; gap: 36px; text-align: left; }
     .intro { max-width: 100%; }
@@ -143,7 +191,7 @@
   <a class="brand" href="index.html">TRUMAN MA</a>
   <nav>
     <a href="#">RESEARCH</a>
-    <a href="#">PUBLICATIONS</a>
+    <a href="publications.html">PUBLICATIONS</a>
     <a href="#">CV</a>
     <a href="#">CONTACT</a>
   </nav>
@@ -169,7 +217,8 @@
 
 <footer></footer>
 
-<script src="mantas.js?v=4" defer></script>
+<script src="mantas.js?v=3" defer></script>
+<script src="nav.js?v=1" defer></script>
 
 </body>
 </html>
