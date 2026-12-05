@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publications &middot; Truman Ma</title>
+<meta name="description" content="Publications by Truman Ma - PhD Student in Biomedical Sciences, UCSD">
+<style>
+  :root {
+    --bg:        #f0f1f2;
+    --accent:    #114bbc;
+    --nav-top:   #9dabc6;
+    --nav-bottom:#afbbd0;
+    --muted:     #a9b1ca;
+    --ink:       #000;
+    --body:      #35383d;
+    --venue:     #6a7180;
+    --rule:      #d2d6dd;
+    --sans: "Avenir Next", Avenir, "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --serif: "Times New Roman", Times, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  h1, h2, p { margin: 0; }
+
+  /* ---------- drifting manta rays ---------- */
+  #mantas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+  header, main, footer { position: relative; z-index: 1; }
+
+  /* ---------- top bar ---------- */
+  header {
+    background: linear-gradient(to bottom, var(--nav-top), var(--nav-bottom));
+    height: 77px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 40px;
+    flex: none;
+  }
+  .brand {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: #000;
+    text-decoration: none;
+  }
+  nav { display: flex; gap: 28px; }
+  nav a {
+    font-size: 17px;
+    letter-spacing: .01em;
+    color: #000;
+    text-decoration: none;
+    opacity: .92;
+    padding-bottom: 2px;
+  }
+  nav a:hover { opacity: 1; text-decoration: underline; }
+  nav a[aria-current="page"] { opacity: 1; border-bottom: 2px solid #000; }
+
+  /* ---------- main ---------- */
+  main {
+    flex: 1 0 auto;
+    width: 100%;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 90px 60px 96px;
+  }
+  .page__head { margin-bottom: 52px; }
+  h1 {
+    font-size: 48px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    line-height: 1.05;
+    margin-bottom: 14px;
+  }
+  .page__intro {
+    font-size: 15px;
+    color: var(--venue);
+    max-width: 660px;
+  }
+
+  /* ---------- sections ---------- */
+  .sec { margin-bottom: 58px; }
+  .sec:last-child { margin-bottom: 0; }
+  .sec h2 {
+    font-family: var(--sans);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -.005em;
+    line-height: 1.2;
+    margin-bottom: 4px;
+  }
+  .sec-note {
+    font-size: 14px;
+    color: var(--venue);
+    margin-bottom: 14px;
+  }
+  .sec h2 + .pubs { margin-top: 16px; }
+
+  /* ---------- publication rows ---------- */
+  .pubs { display: flex; flex-direction: column; }
+  .pub {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 0;
+    border-top: 1px solid var(--rule);
+  }
+  .pub:last-child { border-bottom: 1px solid var(--rule); }
+  .pub__title {
+    font-family: var(--serif);
+    font-size: 21px;
+    line-height: 1.28;
+    color: var(--ink);
+  }
+  a.pub__title:hover { color: var(--accent); }
+  .pub__authors {
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--body);
+  }
+  .pub__authors strong { font-weight: 700; }
+  .pub__venue {
+    font-size: 13.5px;
+    color: var(--venue);
+  }
+
+  /* ---------- bottom rule ---------- */
+  footer {
+    flex: none;
+    height: 7px;
+    background: var(--accent);
+  }
+
+  /* ---------- narrow screens ---------- */
+  @media (max-width: 900px) {
+    header { height: auto; flex-direction: column; align-items: flex-start;
+             gap: 12px; padding: 18px 24px; }
+    nav { gap: 20px; flex-wrap: wrap; }
+    main { padding: 48px 24px 64px; }
+    h1 { font-size: 36px; }
+    .page__head { margin-bottom: 36px; }
+    .sec { margin-bottom: 44px; }
+    .sec h2 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="mantas" aria-hidden="true"></canvas>
+
+<header>
+  <a class="brand" href="index.html">TRUMAN MA</a>
+  <nav>
+    <a href="#">RESEARCH</a>
+    <a href="publications.html" aria-current="page">PUBLICATIONS</a>
+    <a href="#">CV</a>
+    <a href="#">CONTACT</a>
+  </nav>
+</header>
+
+<main>
+
+  <div class="page__head">
+    <h1>Publications</h1>
+  </div>
+
+  <section class="sec">
+    <h2>Peer-Reviewed Journal Papers</h2>
+    <div class="pubs">
+
+      <article class="pub">
+        <a class="pub__title" href="https://doi.org/10.5772/intechopen.1004392"
+           target="_blank" rel="noopener">Targeting Tumor Microenvironment for Advanced Cancer Therapy</a>
+        <p class="pub__authors">Kuangyi Zhou, Tigran Sahakyan, Yuning Chen, Tyler Halladay,
+          Niels Dawson, Sasha Semaan, Fujia Guo, Alba Mendis, Angela Song, Malianna Bahar Jazari,
+          <strong>Truman Ma</strong>, Yan-Ruide Li, and Lili Yang.</p>
+        <p class="pub__venue"><em>Advances in Cancer Immunotherapy</em>, IntechOpen, 2024 &middot;
+          <a href="https://doi.org/10.5772/intechopen.1004392" target="_blank" rel="noopener">paper</a></p>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>Manuscripts</h2>
+    <p class="sec-note">Titles and author lists may change before publication.</p>
+    <div class="pubs">
+
+      <article class="pub">
+        <p class="pub__title">Scalable generation of CAR-MAIT cells for tissue-homing immunotherapy</p>
+        <p class="pub__authors">Kuangyi Zhou, Yan-Ruide Li, Yuning Chen, Yichen Zhu, Weiwei Ma,
+          Xinyuan Shen, Sasha Semaan, Alba Mendis, Niels Dawson, Derek Lee, <strong>Truman Ma</strong>,
+          Angela Song, Malianna Jazari, Tyler Halladay, Stella Huang, Fujia Guo, Tuozhi Huang,
+          Troy Keller, Jiling Chen, Jie Huang, James Brown, Shuai Yang, Haochen Nan, Annabel Zhao,
+          Danna Marie Padua, Yuxin Qian, Aileen Rowan, Graham Taylor, Sanaz Memarzadeh, Shreya Gumate,
+          Vatche Agopian, Camelia Dumitras, Bin Liu, Steven Dubinett, Michael Souter, Zhenjun Chen,
+          Ali Ashek, Lan Zhao, Tracey Mitchell, Sean Whittaker, James McCluskey, and Xiao-Ning Xu.</p>
+        <p class="pub__venue"><em>Nature Biotechnology</em>, submitted.</p>
+      </article>
+
+      <article class="pub">
+        <p class="pub__title">A small molecule screen identifies a master transcription factor dictating
+          the fate of human pluripotent stem cell-derived CAR-T cells</p>
+        <p class="pub__authors">Kuangyi Zhou, Derek Lee, Alba Mendis, Sasha Semaan, <strong>Truman Ma</strong>,
+          Tyler Halladay, Xinjian Cen, Yuning Chen, Ying Fang, Tuozhi Huang, Niels Dawson, Angela Song,
+          Malianna Jazari, Yan-Ruide Li, Troy Keller, Jilin Chen, Fujia Guo, Zibai Lyu, Sean Shen,
+          Stella Huang, Jie Huang, Zoran Galic, Pin Wang, Hanna K.A. Mikkola, Dinesh S. Rao,
+          David Baltimore, Owen Witte, Donald B. Kohn, and Lili Yang.</p>
+        <p class="pub__venue"><em>Cell</em>, in preparation.</p>
+      </article>
+
+      <article class="pub">
+        <p class="pub__title">Generation of allogeneic CAR-MAIT cells from human induced pluripotent
+          stem cells using a feeder-free system</p>
+        <p class="pub__authors">Kuangyi Zhou, Derek Lee, <strong>Truman Ma</strong>, Alba Mendis,
+          Angela Song, Sasha Semaan, Tuozhi Huang, Xinjian Cen, Tyler Halladay, Yuning Chen,
+          Niels Dawson, Ying Fang, Yan-Ruide Li, Troy Keller, Jilin Chen, Malianna Jazari, Fujia Guo,
+          Stella Huang, Jie Huang, Zoran Galic, Hanna K.A. Mikkola, Dinesh S. Rao, David Baltimore,
+          Owen Witte, Donald B. Kohn, Pin Wang, and Lili Yang.</p>
+        <p class="pub__venue"><em>Cell Stem Cell</em>, in preparation.</p>
+      </article>
+
+      <article class="pub">
+        <p class="pub__title">Generation of allogeneic CAR-MAIT cells from healthy donor peripheral
+          blood mononuclear cells for cancer immunotherapy</p>
+        <p class="pub__authors">Kuangyi Zhou, Alba Mendis, <strong>Truman Ma</strong>, Angela Song,
+          Yan-Ruide Li, Sasha Semaan, Niels Dawson, Derek Lee, Tyler Halladay, Ying Fang,
+          Malianna Jazari, Troy Keller, Jilin Chen, Fujia Guo, Zibai Lyu, Sean Shen, Stella Huang,
+          Jie Huang, Pin Wang, Hanna K.A. Mikkola, Dinesh S. Rao, David Baltimore, Owen Witte,
+          Donald B. Kohn, and Lili Yang.</p>
+        <p class="pub__venue"><em>Nature Protocols</em>, in preparation.</p>
+      </article>
+
+    </div>
+  </section>
+
+</main>
+
+<footer></footer>
+
+<script src="mantas.js" defer></script>
+
+</body>
+</html>
