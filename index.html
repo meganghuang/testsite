@@ -28,6 +28,17 @@
     min-height: 100vh;
   }
 
+  /* ---------- drifting manta rays ---------- */
+  #mantas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+  header, main, footer { position: relative; z-index: 1; }
+
   /* ---------- top bar ---------- */
   header {
     background: linear-gradient(to bottom, var(--nav-top), var(--nav-bottom));
@@ -126,6 +137,8 @@
 </head>
 <body>
 
+<canvas id="mantas" aria-hidden="true"></canvas>
+
 <header>
   <a class="brand" href="index.html">TRUMAN MA</a>
   <nav>
@@ -155,6 +168,8 @@
 </main>
 
 <footer></footer>
+
+<script src="mantas.js" defer></script>
 
 </body>
 </html>
