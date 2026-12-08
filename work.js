@@ -1,74 +1,328 @@
-/* The primary-experiences panel: a carousel of one slide at a time, and the
-   top bar's change of colour while that blue panel sits behind it.
+/* The primary-experiences panel.
 
-   Both are re-bound through reefWork(), because nav.js swaps <main> in place
-   when you move between pages and the panel arrives as fresh elements. */
+   Three things live here: the slide carousel, the top bar's change of colour
+   while the blue panel is behind it, and the drawing that is traced over the
+   micrograph.
+
+   The drawing is one flattened illustration cut into four parts - the T cell,
+   the receptor, the arm with its gun, and the cancer cell - each revealed by a
+   growing clip region on a canvas, so a raster can be "drawn" rather than just
+   faded in. Round shapes are swept out by angle from their own centre, long
+   ones are wiped along their length.
+
+   Everything re-binds through reefWork(), because nav.js swaps <main> in place
+   and the panel arrives as fresh elements. */
 (function () {
   "use strict";
+
+  var reduce = window.matchMedia &&
+               window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- the bar over the blue panel ---------- */
 
   var header = document.querySelector("header");
   var onBlue = false, scrolled = false, ticking = false, panel = null;
 
   function measure() {
+    ticking = false;
     if (!header) return;
     var y = window.pageYOffset || document.documentElement.scrollTop || 0;
     var want = y > 4;
-    if (want !== scrolled) {
-      scrolled = want;
-      header.classList.toggle("is-scrolled", scrolled);
-    }
-    // the bar inverts only while the blue panel is the thing behind it
+    if (want !== scrolled) { scrolled = want; header.classList.toggle("is-scrolled", scrolled); }
     var over = false;
     if (panel) {
       var r = panel.getBoundingClientRect();
       over = r.top <= header.offsetHeight && r.bottom >= 0;
     }
-    if (over !== onBlue) {
-      onBlue = over;
-      header.classList.toggle("on-blue", onBlue);
-    }
-    ticking = false;
+    if (over !== onBlue) { onBlue = over; header.classList.toggle("on-blue", onBlue); }
   }
-
   function onScroll() {
     if (ticking) return;
     ticking = true;
     window.requestAnimationFrame(measure);
   }
-
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll);
+
+  /* ---------- the drawing ----------
+     Coordinates are in the illustration's own frame; the canvas is scaled to
+     whatever size the figure happens to be. */
+
+  var FRAME = { w: 1155, h: 420 };
+  var ART = [
+    { key: "cell",     x: 0,   y: 16,  w: 314, h: 305, sweep: [157, 168, 225] },
+    { key: "receptor", x: 314, y: 131, w: 366, h: 190 },
+    { key: "gun",      x: 103, y: 321, w: 566, h: 99  },
+    { key: "cancer",   x: 680, y: 0,   w: 475, h: 404, sweep: [917, 202, 315] }
+  ];
+  var ORDER = ["cell", "receptor", "gun", "cancer"];
+
+  // how much of each part is showing, 0 to 1
+  var shown = { cell: 0, receptor: 0, gun: 0, cancer: 0 };
+  var images = {}, loaded = 0;
+
+  ORDER.forEach(function (k) {
+    var im = new Image();
+    im.onload = function () { loaded++; paint(); };
+    im.src = "art-" + k + ".png";
+    images[k] = im;
+  });
+
+  var cv = null, cx = null, inner = null, slot = null, photo = null,
+      cursor = null, slides = null, dragging = false;
+
+  function layout() {
+    if (!cv || !slot) return null;
+    var ib = inner.getBoundingClientRect(), fb = slot.getBoundingClientRect();
+    var s = fb.width / 279;                       // the design's figure width
+
+    if (photo && !dragging) {                     // the photo sits over its spacer
+      photo.style.left = (fb.left - ib.left) + "px";
+      photo.style.top = (fb.top - ib.top) + "px";
+      photo.style.width = fb.width + "px";
+    }
+    var box = {
+      left: fb.left - ib.left + 44 * s,           // offsets measured off the design
+      top: fb.top - ib.top + 38 * s,
+      w: 660 * s,
+      h: 240 * s
+    };
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.style.left = box.left + "px";
+    cv.style.top = box.top + "px";
+    cv.style.width = box.w + "px";
+    cv.style.height = box.h + "px";
+    cv.width = Math.round(box.w * dpr);
+    cv.height = Math.round(box.h * dpr);
+    var k = (box.w / FRAME.w) * dpr;              // frame units -> device pixels
+    cx.setTransform(k, 0, 0, k, 0, 0);
+    return box;
+  }
+
+  function paint() {
+    if (!cv || !cx) return;
+    cx.clearRect(0, 0, FRAME.w, FRAME.h);
+    for (var i = 0; i < ART.length; i++) {
+      var p = ART[i], v = shown[p.key], im = images[p.key];
+      if (v <= 0 || !im || !im.complete) continue;
+      cx.save();
+      if (v < 1) {
+        cx.beginPath();
+        if (p.sweep) {                            // sweep round, as if drawing the curve
+          var a0 = -Math.PI / 2;
+          cx.moveTo(p.sweep[0], p.sweep[1]);
+          cx.arc(p.sweep[0], p.sweep[1], p.sweep[2], a0, a0 + Math.PI * 2 * v);
+          cx.closePath();
+        } else {                                  // wipe along its length
+          cx.rect(p.x, p.y, p.w * v, p.h);
+        }
+        cx.clip();
+      }
+      cx.drawImage(im, p.x, p.y, p.w, p.h);
+      cx.restore();
+    }
+  }
+
+  /* ---------- small tween helper ---------- */
+
+  var busy = false;
+
+  function tween(ms, step) {
+    return new Promise(function (done) {
+      if (reduce || ms <= 0) { step(1); done(); return; }
+      var t0 = null;
+      function frame(now) {
+        if (t0 === null) t0 = now;
+        var u = Math.min(1, (now - t0) / ms);
+        step(u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);   // ease in out
+        if (u < 1) window.requestAnimationFrame(frame);
+        else done();
+      }
+      window.requestAnimationFrame(frame);
+    });
+  }
+  function wait(ms) {
+    return new Promise(function (d) { window.setTimeout(d, reduce ? 0 : ms); });
+  }
+  function draw(key, ms) {
+    return tween(ms, function (u) { shown[key] = u; paint(); });
+  }
+  function erase(key, ms) {
+    return tween(ms, function (u) { shown[key] = 1 - u; paint(); });
+  }
+
+  /* ---------- the photo, and the pointer that drags it ---------- */
+
+  function dragPhoto(out) {
+    var f = photo;
+    if (!f) return Promise.resolve();
+    dragging = true;
+    // measured from the spacer, which never moves, so an inbound drag starts
+    // from the same distance an outbound one ended at
+    var ib0 = inner.getBoundingClientRect(), sb = slot.getBoundingClientRect();
+    var span = ib0.width - (sb.left - ib0.left) + 80;
+    if (reduce) {
+      f.style.transform = out ? "translateX(" + span + "px)" : "";
+      f.style.opacity = out ? "0" : "1";
+      dragging = false;
+      return Promise.resolve();
+    }
+    cursor.style.opacity = "1";
+    return tween(760, function (u) {
+      var d = out ? u * span : (1 - u) * span;
+      f.style.transform = "translateX(" + d + "px)";
+      f.style.opacity = String(out ? Math.max(0, 1 - u * 1.15) : Math.min(1, u * 1.6));
+      var fb = f.getBoundingClientRect(), ib = inner.getBoundingClientRect();
+      cursor.style.left = (fb.left - ib.left + fb.width * 0.82) + "px";
+      cursor.style.top = (fb.top - ib.top + fb.height * 0.86) + "px";
+    }).then(function () {
+      return wait(120);
+    }).then(function () {
+      cursor.style.opacity = "0";
+      dragging = false;
+    });
+  }
+
+  /* ---------- the words ---------- */
+
+  function typeMeta(el) {
+    var lines = (el.getAttribute("data-lines") || "").split("|");
+    el.innerHTML = "";
+    el.classList.add("is-typing");
+    var spans = lines.map(function (txt, i) {
+      if (i) el.appendChild(document.createElement("br"));
+      var s = document.createElement("span");
+      el.appendChild(s);
+      return { node: s, text: txt };
+    });
+    if (reduce) {
+      spans.forEach(function (s) { s.node.textContent = s.text; });
+      el.classList.remove("is-typing");
+      return Promise.resolve();
+    }
+    var total = lines.join("").length, at = 0;
+    return tween(Math.max(600, total * 17), function (u) {
+      var want = Math.round(u * total);
+      if (want === at) return;
+      at = want;
+      var left = at;
+      spans.forEach(function (s) {
+        var take = Math.max(0, Math.min(s.text.length, left));
+        s.node.textContent = s.text.slice(0, take);
+        left -= take;
+      });
+    }).then(function () { el.classList.remove("is-typing"); });
+  }
+
+  function swapText(from, to, dir) {
+    var out = slides[from], into = slides[to];
+    out.classList.add(dir > 0 ? "go-left" : "go-right");
+    return wait(reduce ? 0 : 260).then(function () {
+      out.classList.remove("is-on", "go-left", "go-right");
+      into.classList.add("is-on", dir > 0 ? "from-right" : "from-left");
+      // force a frame so the entry transition actually runs
+      void into.offsetWidth;
+      into.classList.remove("from-right", "from-left");
+      return typeMeta(into.querySelector(".slide__meta"));
+    });
+  }
+
+  /* ---------- the sequence ---------- */
+
+  var at = 0, traced = false;
+
+  function toState(from, n, dir) {
+    // n is the slide index, and also how much of the drawing is on show
+    var steps = [];
+    if (from === 0 && n === 1) {
+      steps.push(function () { return dragPhoto(true); });
+      steps.push(function () { return draw("receptor", 780); });
+    } else if (from === 1 && n === 2) {
+      steps.push(function () { return draw("gun", 700); });
+      steps.push(function () { return draw("cancer", 820); });
+    } else if (from === 2 && n === 0) {
+      steps.push(function () { return erase("cancer", 520); });
+      steps.push(function () { return erase("gun", 420); });
+      steps.push(function () { return erase("receptor", 460); });
+      steps.push(function () { return dragPhoto(false); });
+    } else if (from === 1 && n === 0) {
+      steps.push(function () { return erase("receptor", 520); });
+      steps.push(function () { return dragPhoto(false); });
+    } else if (from === 2 && n === 1) {
+      steps.push(function () { return erase("cancer", 520); });
+      steps.push(function () { return erase("gun", 420); });
+    } else if (from === 0 && n === 2) {
+      steps.push(function () { return dragPhoto(true); });
+      steps.push(function () { return draw("receptor", 560); });
+      steps.push(function () { return draw("gun", 480); });
+      steps.push(function () { return draw("cancer", 620); });
+    }
+    var chain = swapText(from, n, dir);
+    steps.forEach(function (fn) { chain = chain.then(fn); });
+    return chain;
+  }
+
+  function go(dir) {
+    if (busy || !slides) return;
+    busy = true;
+    var was = at;
+    var n = (at + dir + slides.length) % slides.length;
+    at = n;
+    toState(was, n, dir).then(function () { busy = false; },
+                              function () { at = was; busy = false; });
+  }
+
+  /* ---------- wiring ---------- */
+
+  var io = null;
 
   function init() {
     panel = document.querySelector(".work");
     measure();
+    if (io) { io.disconnect(); io = null; }
     if (!panel) return;
 
-    var slides = panel.querySelectorAll(".slide");
+    inner = panel.querySelector(".work__inner");
+    slides = panel.querySelectorAll(".slide");
+    cv = panel.querySelector(".work__art");
+    cursor = panel.querySelector(".work__cursor");
     var prev = panel.querySelector(".work__arrow--prev");
     var next = panel.querySelector(".work__arrow--next");
-    if (slides.length < 2 || !prev || !next) return;
+    if (!inner || !cv || slides.length < 2) return;
+    cx = cv.getContext("2d");
 
-    var at = 0;
-    for (var i = 0; i < slides.length; i++) {
-      if (slides[i].classList.contains("is-on")) at = i;
-    }
+    at = 0; busy = false; traced = false; dragging = false;
+    shown = { cell: 0, receptor: 0, gun: 0, cancer: 0 };
+    slot = slides[0].querySelector(".slide__figure");
+    photo = panel.querySelector(".work__photo");
+    if (photo) { photo.style.transform = ""; photo.style.opacity = "1"; }
+    layout();
+    paint();
 
-    function go(step) {
-      slides[at].classList.remove("is-on");
-      at = (at + step + slides.length) % slides.length;   // wraps both ways
-      slides[at].classList.add("is-on");
-    }
-
-    prev.addEventListener("click", function () { go(-1); });
-    next.addEventListener("click", function () { go(1); });
-
+    if (prev) prev.addEventListener("click", function () { go(-1); });
+    if (next) next.addEventListener("click", function () { go(1); });
     panel.addEventListener("keydown", function (ev) {
-      if (ev.key === "ArrowLeft") { go(-1); }
-      else if (ev.key === "ArrowRight") { go(1); }
+      if (ev.key === "ArrowLeft") go(-1);
+      else if (ev.key === "ArrowRight") go(1);
       else return;
       ev.preventDefault();
     });
+
+    window.addEventListener("resize", function () { layout(); paint(); });
+
+    // the first trace starts when the panel has properly come into view
+    if (!window.IntersectionObserver) { shown.cell = 1; paint(); return; }
+    io = new window.IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting && !traced) {
+          traced = true;
+          io.disconnect(); io = null;
+          draw("cell", 1500);
+          return;
+        }
+      }
+    }, { threshold: 0.35 });
+    io.observe(panel);
   }
 
   window.reefWork = init;
