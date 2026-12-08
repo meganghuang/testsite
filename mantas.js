@@ -51,16 +51,19 @@
     gap:   0.55      // spacing along the path, in body lengths
   };
 
-  /* One continuous closed outline - snout, dorsal, caudal fork, anal fin and
-     back to the snout. A single sub-path, so unlike the manta there is no
-     winding interaction to get wrong. */
-  var BODY = [[0.500, 0.000], [0.420, 0.046], [0.300, 0.079], [0.180, 0.095],
-              [0.060, 0.099], [0.030, 0.152], [-0.075, 0.142], [-0.110, 0.083],
-              [-0.250, 0.051], [-0.380, 0.026],
-              [-0.520, 0.110], [-0.450, 0.000], [-0.520, -0.110],
-              [-0.380, -0.026], [-0.250, -0.049], [-0.130, -0.079],
-              [-0.100, -0.122], [-0.040, -0.099], [0.060, -0.093],
-              [0.180, -0.089], [0.300, -0.071], [0.420, -0.043]];
+  /* Dorsal view, to match the rays: the body is symmetric about the midline,
+     so only the right-hand side is stored, snout first, and fishPath mirrors
+     it. Seen from above there is no dorsal or anal fin to draw - what shows is
+     the pair of pectoral fins on the flanks and the caudal fin edge-on. The
+     peduncle is kept thick enough that the tail does not read as a detached
+     blob once the silhouette is scaled down and blurred. */
+  var SIDE = [[0.460, 0.000], [0.425, 0.032], [0.370, 0.060], [0.300, 0.082],
+              [0.240, 0.093], [0.215, 0.096],
+              [0.125, 0.152], [0.075, 0.128],      // pectoral fin: tip, trailing edge
+              [0.060, 0.088],                      // back onto the body
+              [-0.020, 0.079], [-0.110, 0.065], [-0.210, 0.050], [-0.300, 0.038],
+              [-0.370, 0.032],                     // caudal peduncle
+              [-0.440, 0.046], [-0.505, 0.032], [-0.540, 0.000]];
 
   var PATHS = [
     { // enters lower right, sweeps up across the page, exits past the nav
@@ -191,15 +194,22 @@
   }
 
   /* Body in units of its own length, +x towards the snout. `bend` is the
-     amplitude of the swimming wave and `phase` where in the stroke it is;
-     the envelope keeps the snout steady and lets the tail sweep. */
+     amplitude of the swimming stroke and `phase` where in the stroke it is;
+     the wave travels from head to tail and the envelope keeps the snout steady
+     while the tail sweeps left and right, which is the motion a dorsal view
+     shows. The outline is traced down the right flank and back up the mirrored
+     left one as a single closed sub-path, so no winding rule is involved. */
   function fishPath(c, bend, phase) {
-    var i, x, y, env;
+    var i, x, y, k, m;
     c.beginPath();
-    for (i = 0; i < BODY.length; i++) {
-      x = BODY[i][0];
-      env = 0.18 + 0.82 * Math.pow((0.5 - x) / 0.92, 1.7);
-      y = BODY[i][1] + bend * env * Math.sin(2 * Math.PI * 0.55 * (0.5 - x) + phase);
+    for (i = 0; i < 2 * SIDE.length - 2; i++) {
+      // forward down one flank, then back along the mirror of the other
+      k = i < SIDE.length ? i : 2 * SIDE.length - 2 - i;
+      m = i < SIDE.length ? 1 : -1;
+      x = SIDE[k][0];
+      y = m * SIDE[k][1] +
+          bend * (0.15 + 0.85 * Math.pow((0.46 - x) / 1.0, 1.7)) *
+          Math.sin(2 * Math.PI * 0.55 * (0.46 - x) + phase);
       if (i === 0) c.moveTo(x, y);
       else c.lineTo(x, y);
     }
@@ -350,7 +360,7 @@
                      fp.y + Math.cos(fp.heading) * off);
       fctx.rotate(fp.heading + 0.10 * Math.sin(clock * q.w2 * 2 * Math.PI + q.p2));
       fctx.scale(q.len, q.len);
-      fishPath(fctx, 0.075, clock * q.beat * 2 * Math.PI + q.phase);
+      fishPath(fctx, 0.085, clock * q.beat * 2 * Math.PI + q.phase);
       fctx.restore();
     }
   }
