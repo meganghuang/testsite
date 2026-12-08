@@ -43,13 +43,28 @@
 
   /* ---------- top bar ---------- */
   header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
     height: 77px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 40px;
     flex: none;
+    transition: background-color .25s ease;
   }
+  /* Once the page has moved, the bar needs a ground of its own or the content
+     scrolls through it. Over the blue panel that ground is the panel's own
+     colour, so the bar reads exactly as it does in the design. */
+  header.is-scrolled { background: rgba(240, 241, 242, .92); }
+  header.on-blue { background: var(--accent); }
+  header.on-blue .brand,
+  header.on-blue nav a { color: #fff; }
+  header.on-blue .nav-pill { background: rgba(255, 255, 255, .18); }
+  header.on-blue .nav-dot,
+  header.on-blue a[aria-current="page"]::after { background: #fff; }
+  .brand, nav a { transition: color .25s ease; }
   .brand {
     position: relative;
     z-index: 1;
@@ -209,7 +224,8 @@
 <footer></footer>
 
 <script src="mantas.js?v=11" defer></script>
-<script src="nav.js?v=4" defer></script>
+<script src="nav.js?v=5" defer></script>
+<script src="work.js?v=1" defer></script>
 
 </body>
 </html>
