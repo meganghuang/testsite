@@ -112,6 +112,26 @@
     .nav-pill { transition: opacity .18s ease; }
   }
 
+  /* page marker, positioned by nav.js so it can slide between pages */
+  .nav-dot {
+    position: absolute;
+    top: 69.5px;
+    left: 0;
+    width: 15px;
+    height: 15px;
+    margin-left: -7.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+    transition: left .45s cubic-bezier(.4, 0, .2, 1), opacity .2s ease;
+  }
+  .has-js-dot a[aria-current="page"]::after { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-dot { transition: opacity .2s ease; }
+  }
+
   /* ---------- main ---------- */
   main {
     flex: 1 0 auto;
@@ -193,6 +213,8 @@
              gap: 12px; padding: 18px 24px; }
     nav { gap: 20px; flex-wrap: wrap; }
     nav a { height: auto; }
+    .nav-dot { display: none; }
+    .has-js-dot a[aria-current="page"]::after { display: inline-block; }
     nav a[aria-current="page"]::after {
       position: static;
       display: inline-block;
@@ -301,8 +323,8 @@
 
 <footer></footer>
 
-<script src="mantas.js?v=10" defer></script>
-<script src="nav.js?v=1" defer></script>
+<script src="mantas.js?v=11" defer></script>
+<script src="nav.js?v=2" defer></script>
 
 </body>
 </html>
