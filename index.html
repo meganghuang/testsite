@@ -201,6 +201,7 @@
   /* ---------- primary experiences ---------- */
   .work {
     position: relative;
+    overflow: hidden;
     background: var(--accent);
     color: #fff;
     min-height: 100vh;
@@ -217,10 +218,33 @@
     column-gap: 106px;
     row-gap: 39px;
     align-items: start;
-    animation: slidein .35s ease both;
   }
-  @keyframes slidein { from { opacity: 0; } to { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .slide.is-on { animation: none; } }
+  /* the left-hand words slide a little and fade; the right-hand block fades
+     away to the left and is typed back in */
+  .slide__head, .slide__body, .slide__meta {
+    transition: opacity .26s ease, transform .26s ease;
+  }
+  .slide.go-left .slide__head,  .slide.go-left .slide__body,
+  .slide.from-left .slide__head, .slide.from-left .slide__body {
+    opacity: 0; transform: translateX(-26px);
+  }
+  .slide.go-right .slide__head,  .slide.go-right .slide__body,
+  .slide.from-right .slide__head, .slide.from-right .slide__body {
+    opacity: 0; transform: translateX(26px);
+  }
+  .slide.go-left .slide__meta, .slide.go-right .slide__meta {
+    opacity: 0; transform: translateX(-26px);
+  }
+  .slide__meta.is-typing::after {
+    content: "";
+    display: inline-block;
+    width: .55em; height: 1em;
+    margin-left: 1px;
+    background: #fff;
+    vertical-align: -.15em;
+    animation: caret .7s steps(1) infinite;
+  }
+  @keyframes caret { 50% { opacity: 0; } }
 
   .slide__org {
     grid-column: 1;
@@ -255,13 +279,26 @@
     text-align: justify;
   }
   .slide__body p { margin: 0; }
-  .slide__figure {
-    grid-column: 2;
-    grid-row: 2;
-    margin: 0;
-    width: 279px;
+  /* a spacer that holds the column open: the photo itself is positioned on
+     the panel so it survives a change of slide and can be dragged away */
+  .slide__figure { grid-column: 2; grid-row: 2; width: 279px; height: 279px; }
+  .work__photo {
+    position: absolute;
+    z-index: 1;
+    display: block;
+    height: auto;
+    will-change: transform;
   }
-  .slide__figure img { width: 100%; height: auto; display: block; }
+  .work__art { position: absolute; z-index: 2; pointer-events: none; }
+  .work__cursor {
+    position: absolute;
+    z-index: 3;
+    width: 26px; height: 30px;
+    margin: -4px 0 0 -3px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease;
+  }
 
   /* arrows flank the text column, level with the title */
   .work__arrow {
@@ -308,7 +345,8 @@
     .slide.is-on { grid-template-columns: 1fr; row-gap: 24px; }
     .slide__meta { grid-column: 1; grid-row: 2; justify-self: start; text-align: left; }
     .slide__body { grid-row: 3; }
-    .slide__figure { grid-column: 1; grid-row: 4; width: 100%; max-width: 279px; }
+    .slide__figure { grid-column: 1; grid-row: 4; width: 100%; max-width: 279px;
+                     height: auto; aspect-ratio: 1; }
     .slide__title { font-size: 32px; }
     .slide__org { margin-bottom: 16px; }
     .work__arrow { top: auto; bottom: -34px; }
@@ -366,20 +404,25 @@
       <button class="work__arrow work__arrow--next" type="button"
               aria-label="Next experience"></button>
 
+      <img class="work__photo" src="tcell-sem.webp" width="558" height="558"
+           alt="Scanning electron micrograph of a human T cell">
+      <canvas class="work__art" aria-hidden="true"></canvas>
+      <svg class="work__cursor" viewBox="0 0 26 30" aria-hidden="true">
+        <path d="M3 2 L3 23 L9 18 L13 27 L17 25 L13 16.5 L21 16 Z"
+              fill="#fff" stroke="#0b2a66" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+
       <article class="slide is-on" aria-roledescription="slide" aria-label="1 of 3">
       <div class="slide__head">
         <p class="slide__org">Yang Engineering Immunity Lab</p>
         <h2 class="slide__title">CAR-MAIT<br>CELLS</h2>
       </div>
-      <p class="slide__meta">4.3.2023&ndash;6.12.2026<br>Undergraduate Researcher<br>Advisor: Lili Yang</p>
+      <p class="slide__meta" data-lines="4.3.2023–6.12.2026|Undergraduate Researcher|Advisor: Lili Yang">4.3.2023&ndash;6.12.2026<br>Undergraduate Researcher<br>Advisor: Lili Yang</p>
       <div class="slide__body">
         <p>Chimeric antigen receptor (CAR) T cell therapies are limited by the solid tumor microenvironment. Mucosal-associated invariant T cells, with tissue tropism and reduced cytokine-related toxicity, offer a promising solution.</p>
         <p>To explore this, I optimized CAR-MAIT culture and engineering, identifying lead constructs via in vitro killing assays. I then developed a liver cancer model, demonstrating CAR-MAIT cells&rsquo; superior homing and retention in solid tumors compared to conventional CAR-T cells.</p>
       </div>
-      <figure class="slide__figure">
-        <img src="tcell-sem.webp" width="558" height="558" loading="lazy"
-             alt="Scanning electron micrograph of a human T cell">
-      </figure>
+      <div class="slide__figure" aria-hidden="true"></div>
     </article>
 
       <article class="slide" aria-roledescription="slide" aria-label="2 of 3">
@@ -387,15 +430,12 @@
         <p class="slide__org">Regeneron</p>
         <h2 class="slide__title">T CELL<br>RECEPTORS</h2>
       </div>
-      <p class="slide__meta">6.24.2024&ndash;8.30.2024<br>Protein Expression Sciences Intern<br>T cell Sorting Technology</p>
+      <p class="slide__meta" data-lines="6.24.2024–8.30.2024|Protein Expression Sciences Intern|T cell Sorting Technology">6.24.2024&ndash;8.30.2024<br>Protein Expression Sciences Intern<br>T cell Sorting Technology</p>
       <div class="slide__body">
         <p>T cell receptor (TCR) therapy has a broad therapeutic target range, but self-antigen targeting is hindered by tolerance.</p>
         <p>To overcome this, I established a TCR discovery platform utilizing a proprietary stimulation method to expand self-peptide-specific TCRs, which were validated with autoimmune, cancer, and viral peptides. I enhanced moDC stimulation by optimizing RNA synthesis and transfection and evaluating signal, MHC trafficking, and protein degradation sequences to maximize antigen presentation, verified by cell reporters and flow cytometry. The platform successfully expanded target-specific TCRs.</p>
       </div>
-      <figure class="slide__figure">
-        <img src="tcell-sem.webp" width="558" height="558" loading="lazy"
-             alt="Scanning electron micrograph of a human T cell">
-      </figure>
+      <div class="slide__figure" aria-hidden="true"></div>
     </article>
 
       <article class="slide" aria-roledescription="slide" aria-label="3 of 3">
@@ -403,14 +443,11 @@
         <p class="slide__org">Genentech</p>
         <h2 class="slide__title">ALLOGENEIC<br>CAR T CELLS</h2>
       </div>
-      <p class="slide__meta">6.16.2025&ndash;9.5.2025<br>Cell Therapy Process Engineering Intern<br>Manufacturing Sciences and Technologies</p>
+      <p class="slide__meta" data-lines="6.16.2025–9.5.2025|Cell Therapy Process Engineering Intern|Manufacturing Sciences and Technologies">6.16.2025&ndash;9.5.2025<br>Cell Therapy Process Engineering Intern<br>Manufacturing Sciences and Technologies</p>
       <div class="slide__body">
         <p>Allogeneic cell therapies promise universal, &ldquo;off-the-shelf&rdquo; treatments for cancer. To prospectively identify the optimal cell source for an allogeneic CAR T cell therapy, I refined an assessment process by designing a variety of culture conditions and analyzing key attributes: expansion, potency, stable transfection, phenotype, and viability. I then retrospectively correlated my data to historical manufacturing outcomes to validate the predictive power of these assessment conditions.</p>
       </div>
-      <figure class="slide__figure">
-        <img src="tcell-sem.webp" width="558" height="558" loading="lazy"
-             alt="Scanning electron micrograph of a human T cell">
-      </figure>
+      <div class="slide__figure" aria-hidden="true"></div>
     </article>
     </div>
   </section>
@@ -421,7 +458,7 @@
 
 <script src="mantas.js?v=11" defer></script>
 <script src="nav.js?v=5" defer></script>
-<script src="work.js?v=1" defer></script>
+<script src="work.js?v=2" defer></script>
 
 </body>
 </html>
