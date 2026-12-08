@@ -43,13 +43,28 @@
 
   /* ---------- top bar ---------- */
   header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
     height: 77px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 40px;
     flex: none;
+    transition: background-color .25s ease;
   }
+  /* Once the page has moved, the bar needs a ground of its own or the content
+     scrolls through it. Over the blue panel that ground is the panel's own
+     colour, so the bar reads exactly as it does in the design. */
+  header.is-scrolled { background: rgba(240, 241, 242, .92); }
+  header.on-blue { background: var(--accent); }
+  header.on-blue .brand,
+  header.on-blue nav a { color: #fff; }
+  header.on-blue .nav-pill { background: rgba(255, 255, 255, .18); }
+  header.on-blue .nav-dot,
+  header.on-blue a[aria-current="page"]::after { background: #fff; }
+  .brand, nav a { transition: color .25s ease; }
   .brand {
     position: relative;
     z-index: 1;
@@ -132,8 +147,8 @@
   }
 
   /* ---------- main ---------- */
-  main {
-    flex: 1 0 auto;
+  main { flex: 1 0 auto; width: 100%; }
+  .hero {
     display: flex;
     align-items: flex-start;
     justify-content: center;
@@ -142,6 +157,7 @@
     width: 100%;
     margin: 0 auto;
     padding: 169px 60px 80px;
+    min-height: calc(100vh - 84px);
   }
   .portrait {
     flex: none;
@@ -181,6 +197,90 @@
   .contact .mail { font-weight: 700; }
   .contact .sep { padding: 0 6px; }
 
+
+  /* ---------- primary experiences ---------- */
+  .work {
+    position: relative;
+    background: var(--accent);
+    color: #fff;
+    min-height: 100vh;
+    padding: 97px 60px 72px;
+    display: flex;
+    justify-content: center;
+  }
+  .work__inner { position: relative; width: 100%; max-width: 1098px; }
+
+  .slide { display: none; }
+  .slide.is-on {
+    display: grid;
+    grid-template-columns: 299px 1fr;
+    column-gap: 106px;
+    row-gap: 39px;
+    align-items: start;
+    animation: slidein .35s ease both;
+  }
+  @keyframes slidein { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .slide.is-on { animation: none; } }
+
+  .slide__org {
+    grid-column: 1;
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0 0 29px;
+  }
+  .slide__title {
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -.005em;
+    margin: 0;
+  }
+  .slide__head { grid-column: 1; grid-row: 1; }
+  .slide__meta {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    text-align: right;
+    margin: 3px 0 0;
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 20.5px;
+    letter-spacing: .06em;
+  }
+  .slide__body {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 13px;
+    line-height: 22px;
+    text-align: justify;
+  }
+  .slide__body p { margin: 0; }
+  .slide__figure {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    width: 279px;
+  }
+  .slide__figure img { width: 100%; height: auto; display: block; }
+
+  /* arrows flank the text column, level with the title */
+  .work__arrow {
+    position: absolute;
+    top: 73px;
+    width: 0;
+    height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    opacity: .92;
+  }
+  .work__arrow:hover, .work__arrow:focus-visible { opacity: 1; }
+  .work__arrow--prev { left: -46px; border-right: 16px solid #fff; }
+  .work__arrow--next { left: 322px; border-left: 16px solid #fff; }
+
   /* ---------- bottom rule ---------- */
   footer {
     flex: none;
@@ -204,8 +304,18 @@
       margin: 0 0 2px 8px;
       vertical-align: middle;
     }
-    main { flex-direction: column; align-items: flex-start;
-           padding: 48px 24px 56px; gap: 32px; }
+    .work { padding: 48px 24px 56px; }
+    .slide.is-on { grid-template-columns: 1fr; row-gap: 24px; }
+    .slide__meta { grid-column: 1; grid-row: 2; justify-self: start; text-align: left; }
+    .slide__body { grid-row: 3; }
+    .slide__figure { grid-column: 1; grid-row: 4; width: 100%; max-width: 279px; }
+    .slide__title { font-size: 32px; }
+    .slide__org { margin-bottom: 16px; }
+    .work__arrow { top: auto; bottom: -34px; }
+    .work__arrow--prev { left: 0; }
+    .work__arrow--next { left: 40px; }
+    .hero { flex-direction: column; align-items: flex-start;
+           padding: 48px 24px 56px; gap: 32px; min-height: 0; }
     .intro { max-width: 100%; }
     h1 { font-size: 48px; }
     .role { margin-bottom: 32px; }
@@ -227,6 +337,8 @@
 </header>
 
 <main>
+
+  <section class="hero">
   <div class="portrait">
     <img src="headshot.jpg" alt="Portrait of Truman Ma" width="560" height="784">
   </div>
@@ -244,12 +356,72 @@
          target="_blank" rel="noopener">Linkedin</a>
     </p>
   </div>
+  </section>
+
+  <section class="work" id="work" aria-label="Primary experiences"
+           aria-roledescription="carousel">
+    <div class="work__inner">
+      <button class="work__arrow work__arrow--prev" type="button"
+              aria-label="Previous experience"></button>
+      <button class="work__arrow work__arrow--next" type="button"
+              aria-label="Next experience"></button>
+
+      <article class="slide is-on" aria-roledescription="slide" aria-label="1 of 3">
+      <div class="slide__head">
+        <p class="slide__org">Yang Engineering Immunity Lab</p>
+        <h2 class="slide__title">CAR-MAIT<br>CELLS</h2>
+      </div>
+      <p class="slide__meta">4.3.2023&ndash;6.12.2026<br>Undergraduate Researcher<br>Advisor: Lili Yang</p>
+      <div class="slide__body">
+        <p>Chimeric antigen receptor (CAR) T cell therapies are limited by the solid tumor microenvironment. Mucosal-associated invariant T cells, with tissue tropism and reduced cytokine-related toxicity, offer a promising solution.</p>
+        <p>To explore this, I optimized CAR-MAIT culture and engineering, identifying lead constructs via in vitro killing assays. I then developed a liver cancer model, demonstrating CAR-MAIT cells&rsquo; superior homing and retention in solid tumors compared to conventional CAR-T cells.</p>
+      </div>
+      <figure class="slide__figure">
+        <img src="tcell-sem.webp" width="558" height="558" loading="lazy"
+             alt="Scanning electron micrograph of a human T cell">
+      </figure>
+    </article>
+
+      <article class="slide" aria-roledescription="slide" aria-label="2 of 3">
+      <div class="slide__head">
+        <p class="slide__org">Regeneron</p>
+        <h2 class="slide__title">T CELL<br>RECEPTORS</h2>
+      </div>
+      <p class="slide__meta">6.24.2024&ndash;8.30.2024<br>Protein Expression Sciences Intern<br>T cell Sorting Technology</p>
+      <div class="slide__body">
+        <p>T cell receptor (TCR) therapy has a broad therapeutic target range, but self-antigen targeting is hindered by tolerance.</p>
+        <p>To overcome this, I established a TCR discovery platform utilizing a proprietary stimulation method to expand self-peptide-specific TCRs, which were validated with autoimmune, cancer, and viral peptides. I enhanced moDC stimulation by optimizing RNA synthesis and transfection and evaluating signal, MHC trafficking, and protein degradation sequences to maximize antigen presentation, verified by cell reporters and flow cytometry. The platform successfully expanded target-specific TCRs.</p>
+      </div>
+      <figure class="slide__figure">
+        <img src="tcell-sem.webp" width="558" height="558" loading="lazy"
+             alt="Scanning electron micrograph of a human T cell">
+      </figure>
+    </article>
+
+      <article class="slide" aria-roledescription="slide" aria-label="3 of 3">
+      <div class="slide__head">
+        <p class="slide__org">Genentech</p>
+        <h2 class="slide__title">ALLOGENEIC<br>CAR T CELLS</h2>
+      </div>
+      <p class="slide__meta">6.16.2025&ndash;9.5.2025<br>Cell Therapy Process Engineering Intern<br>Manufacturing Sciences and Technologies</p>
+      <div class="slide__body">
+        <p>Allogeneic cell therapies promise universal, &ldquo;off-the-shelf&rdquo; treatments for cancer. To prospectively identify the optimal cell source for an allogeneic CAR T cell therapy, I refined an assessment process by designing a variety of culture conditions and analyzing key attributes: expansion, potency, stable transfection, phenotype, and viability. I then retrospectively correlated my data to historical manufacturing outcomes to validate the predictive power of these assessment conditions.</p>
+      </div>
+      <figure class="slide__figure">
+        <img src="tcell-sem.webp" width="558" height="558" loading="lazy"
+             alt="Scanning electron micrograph of a human T cell">
+      </figure>
+    </article>
+    </div>
+  </section>
+
 </main>
 
 <footer></footer>
 
 <script src="mantas.js?v=11" defer></script>
-<script src="nav.js?v=4" defer></script>
+<script src="nav.js?v=5" defer></script>
+<script src="work.js?v=1" defer></script>
 
 </body>
 </html>
