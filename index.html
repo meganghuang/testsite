@@ -282,12 +282,32 @@
   /* a spacer that holds the column open: the photo itself is positioned on
      the panel so it survives a change of slide and can be dragged away */
   .slide__figure { grid-column: 2; grid-row: 2; width: 279px; height: 279px; }
+  /* the micrograph is a control: clicking it plays the illustration, and it
+     lifts a little on hover to say so */
   .work__photo {
     position: absolute;
     z-index: 1;
     display: block;
-    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
     will-change: transform;
+  }
+  .work__photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .28s ease, box-shadow .28s ease;
+  }
+  .work__photo.is-ready { cursor: pointer; }
+  .work__photo.is-ready:hover img,
+  .work__photo.is-ready:focus-visible img {
+    transform: translateY(-8px) scale(1.015);
+    box-shadow: 0 16px 34px rgba(3, 20, 60, .35);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .work__photo img { transition: none; }
   }
   .work__art { position: absolute; z-index: 2; pointer-events: none; }
   .work__cursor {
@@ -404,8 +424,11 @@
       <button class="work__arrow work__arrow--next" type="button"
               aria-label="Next experience"></button>
 
-      <img class="work__photo" src="tcell-sem.webp" width="558" height="558"
-           alt="Scanning electron micrograph of a human T cell">
+      <button class="work__photo is-ready" type="button"
+              aria-label="Play the T cell illustration">
+        <img src="tcell-sem.webp" width="558" height="558"
+             alt="Scanning electron micrograph of a human T cell">
+      </button>
       <canvas class="work__art" aria-hidden="true"></canvas>
       <svg class="work__cursor" viewBox="0 0 26 30" aria-hidden="true">
         <path d="M3 2 L3 23 L9 18 L13 27 L17 25 L13 16.5 L21 16 Z"
@@ -458,7 +481,7 @@
 
 <script src="mantas.js?v=11" defer></script>
 <script src="nav.js?v=5" defer></script>
-<script src="work.js?v=4" defer></script>
+<script src="work.js?v=5" defer></script>
 
 </body>
 </html>
