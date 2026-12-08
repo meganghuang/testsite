@@ -13,6 +13,9 @@
     --serif: "Times New Roman", Times, serif;
   }
   * { box-sizing: border-box; }
+  /* Always reserve the scrollbar gutter, so every page has the same
+     viewport width and the background scene lines up between them. */
+  html { scrollbar-gutter: stable; }
   html, body { height: 100%; }
   body {
     margin: 0;
@@ -206,7 +209,7 @@
 <footer></footer>
 
 <script src="mantas.js?v=11" defer></script>
-<script src="nav.js?v=3" defer></script>
+<script src="nav.js?v=4" defer></script>
 
 </body>
 </html>
