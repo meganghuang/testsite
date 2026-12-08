@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV &middot; Truman Ma</title>
+<meta name="description" content="Curriculum vitae of Truman Ma - PhD Student in Biomedical Sciences, UCSD">
+<style>
+  :root {
+    --bg:        #f0f1f2;
+    --accent:    #114bbc;
+    --muted:     #a9b1ca;
+    --venue:     #6a7180;
+    --rule:      #d2d6dd;
+    --sans: "Avenir Next", Avenir, "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --serif: "Times New Roman", Times, serif;
+  }
+  * { box-sizing: border-box; }
+  /* Always reserve the scrollbar gutter, so every page has the same
+     viewport width and the background scene lines up between them. */
+  html { scrollbar-gutter: stable; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: #000;
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  h1, p { margin: 0; }
+
+  /* ---------- drifting manta rays ---------- */
+  #mantas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    filter: blur(3px);
+  }
+  header, main, footer { position: relative; z-index: 1; }
+
+  /* ---------- top bar ---------- */
+  header {
+    height: 77px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 40px;
+    flex: none;
+  }
+  .brand {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    height: 77px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: #000;
+    text-decoration: none;
+  }
+  nav { display: flex; gap: 28px; }
+  nav a {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    height: 77px;
+    font-size: 17px;
+    letter-spacing: .01em;
+    color: #000;
+    text-decoration: none;
+    opacity: .92;
+  }
+  nav a:hover, nav a:focus-visible { opacity: 1; }
+  header a, header a:hover, header a:focus-visible { text-decoration: none; }
+  header a[aria-current="page"] { opacity: 1; font-weight: 700; }
+  header a[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -7.5px;
+    width: 15px;
+    height: 15px;
+    margin-left: -7.5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* sliding hover highlight */
+  .nav-pill {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 0;
+    height: 36px;
+    margin-top: -18px;
+    border-radius: 18px;
+    background: rgba(0, 0, 0, .055);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition: left .3s cubic-bezier(.4, 0, .2, 1),
+                width .3s cubic-bezier(.4, 0, .2, 1),
+                opacity .18s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-pill { transition: opacity .18s ease; }
+  }
+
+  /* page marker, positioned by nav.js so it can slide between pages */
+  .nav-dot {
+    position: absolute;
+    top: 69.5px;
+    left: 0;
+    width: 15px;
+    height: 15px;
+    margin-left: -7.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+    transition: left .45s cubic-bezier(.4, 0, .2, 1), opacity .2s ease;
+  }
+  .has-js-dot a[aria-current="page"]::after { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-dot { transition: opacity .2s ease; }
+  }
+
+  /* ---------- main ---------- */
+  main {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 90px 60px 56px;
+  }
+  .page__head { margin-bottom: 20px; }
+  h1 {
+    font-size: 48px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    line-height: 1.05;
+    margin-bottom: 10px;
+  }
+  .meta { font-size: 15px; color: var(--venue); }
+  .meta .sep { padding: 0 6px; }
+
+  .viewer {
+    flex: 1 1 auto;
+    min-height: 560px;
+    height: calc(100vh - 260px);
+    border: 1px solid var(--rule);
+    background: #fff;
+  }
+  .viewer object, .viewer iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .fallback {
+    padding: 32px;
+    font-size: 16px;
+    color: var(--venue);
+  }
+
+  /* ---------- bottom rule ---------- */
+  footer {
+    flex: none;
+    height: 7px;
+    background: var(--accent);
+  }
+
+  /* ---------- narrow screens ---------- */
+  @media (max-width: 900px) {
+    header { height: auto; flex-direction: column; align-items: flex-start;
+             gap: 12px; padding: 18px 24px; }
+    .brand { height: auto; }
+    nav { gap: 20px; flex-wrap: wrap; }
+    nav a { height: auto; }
+    .nav-dot { display: none; }
+    .has-js-dot a[aria-current="page"]::after { display: inline-block; }
+    header a[aria-current="page"]::after {
+      position: static;
+      display: inline-block;
+      width: 8px; height: 8px;
+      margin: 0 0 2px 8px;
+      vertical-align: middle;
+    }
+    main { padding: 48px 24px 48px; }
+    h1 { font-size: 36px; }
+    .viewer { height: 70vh; min-height: 420px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="mantas" aria-hidden="true"></canvas>
+
+<header>
+  <a class="brand" href="index.html">TRUMAN MA</a>
+  <nav>
+    <a href="publications.html">PUBLICATIONS</a>
+    <a href="cv.html" aria-current="page">CV</a>
+    <a href="contact.html">CONTACT</a>
+  </nav>
+</header>
+
+<main>
+  <div class="page__head">
+    <h1>CV</h1>
+    <p class="meta">Last updated December 8, 2026
+      <span class="sep">&middot;</span>
+      <a href="Truman-Ma-CV.pdf" target="_blank" rel="noopener">Open the PDF</a>
+      <span class="sep">&middot;</span>
+      <a href="Truman-Ma-CV.pdf" download>Download</a></p>
+  </div>
+
+  <div class="viewer">
+    <object data="Truman-Ma-CV.pdf#view=FitH" type="application/pdf"
+            aria-label="Curriculum vitae of Truman Ma">
+      <p class="fallback">This browser will not display the PDF inline.
+        <a href="Truman-Ma-CV.pdf">Open the CV in a new tab</a>.</p>
+    </object>
+  </div>
+</main>
+
+<footer></footer>
+
+<script src="mantas.js?v=11" defer></script>
+<script src="nav.js?v=4" defer></script>
+
+</body>
+</html>
