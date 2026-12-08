@@ -31,7 +31,14 @@
     min-height: 100vh;
   }
   a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  /* links never underline: hovering lifts a soft rounded tint behind them */
+  a { border-radius: 5px; transition: background-color .18s ease, color .18s ease; }
+  a:hover, a:focus-visible {
+    text-decoration: none;
+    background: rgba(17, 75, 188, .09);
+    box-shadow: 0 0 0 3px rgba(17, 75, 188, .09);
+  }
+  header a:hover, header a:focus-visible { background: none; box-shadow: none; }
   h1, p { margin: 0; }
 
   /* ---------- drifting manta rays ---------- */
@@ -251,7 +258,7 @@
 
 <script src="mantas.js?v=11" defer></script>
 <script src="nav.js?v=5" defer></script>
-<script src="work.js?v=6" defer></script>
+<script src="work.js?v=7" defer></script>
 
 </body>
 </html>
