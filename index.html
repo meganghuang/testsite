@@ -9,8 +9,6 @@
   :root {
     --bg:        #f0f1f2;
     --accent:    #114bbc;
-    --nav-top:   #9dabc6;
-    --nav-bottom:#afbbd0;
     --muted:     #a9b1ca;
     --sans: "Avenir Next", Avenir, "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --serif: "Times New Roman", Times, Georgia, serif;
@@ -42,7 +40,6 @@
 
   /* ---------- top bar ---------- */
   header {
-    background: linear-gradient(to bottom, var(--nav-top), var(--nav-bottom));
     height: 77px;
     display: flex;
     align-items: center;
@@ -53,6 +50,9 @@
   .brand {
     position: relative;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    height: 77px;
     font-size: 15px;
     font-weight: 700;
     letter-spacing: .06em;
@@ -74,8 +74,8 @@
   }
   nav a:hover, nav a:focus-visible { opacity: 1; }
   header a, header a:hover, header a:focus-visible { text-decoration: none; }
-  nav a[aria-current="page"] { opacity: 1; font-weight: 700; }
-  nav a[aria-current="page"]::after {
+  header a[aria-current="page"] { opacity: 1; font-weight: 700; }
+  header a[aria-current="page"]::after {
     content: "";
     position: absolute;
     left: 50%;
@@ -96,7 +96,7 @@
     height: 36px;
     margin-top: -18px;
     border-radius: 18px;
-    background: rgba(255, 255, 255, .22);
+    background: rgba(0, 0, 0, .055);
     opacity: 0;
     pointer-events: none;
     z-index: 0;
@@ -113,32 +113,40 @@
     flex: 1 0 auto;
     display: flex;
     align-items: flex-start;
-    justify-content: space-between;
-    gap: 48px;
+    justify-content: center;
+    gap: 61px;
     max-width: 1240px;
     width: 100%;
     margin: 0 auto;
-    padding: 150px 60px 80px;
+    padding: 169px 60px 80px;
   }
-  .intro { max-width: 620px; }
+  .portrait {
+    flex: none;
+    width: 182px;
+    margin-top: 4px;
+  }
+  .portrait img { width: 100%; height: auto; display: block; }
+
+  .intro { max-width: 500px; }
   h1 {
-    font-size: 86px;
+    font-size: 80px;
     font-weight: 700;
+    color: var(--muted);
     letter-spacing: -.01em;
     line-height: 1;
-    margin: 0 0 18px;
+    margin: 0 0 4px;
   }
   .role {
     font-size: 19px;
     font-weight: 700;
     color: var(--accent);
-    margin: 0 0 86px;
+    margin: 0 0 59px;
   }
   .blurb {
     font-family: var(--serif);
-    font-size: 25px;
-    line-height: 1.45;
-    margin: 0 0 148px;
+    font-size: 20px;
+    line-height: 1.35;
+    margin: 0 0 33px;
   }
   .contact {
     font-size: 19px;
@@ -147,14 +155,8 @@
   }
   .contact a { color: var(--muted); text-decoration: none; }
   .contact a:hover { color: var(--accent); text-decoration: underline; }
+  .contact .mail { font-weight: 700; }
   .contact .sep { padding: 0 6px; }
-
-  .portrait {
-    flex: none;
-    width: 278px;
-    margin-top: 8px;
-  }
-  .portrait img { width: 100%; height: auto; display: block; }
 
   /* ---------- bottom rule ---------- */
   footer {
@@ -167,21 +169,22 @@
   @media (max-width: 900px) {
     header { height: auto; flex-direction: column; align-items: flex-start;
              gap: 12px; padding: 18px 24px; }
+    .brand { height: auto; }
     nav { gap: 20px; flex-wrap: wrap; }
     nav a { height: auto; }
-    nav a[aria-current="page"]::after {
+    header a[aria-current="page"]::after {
       position: static;
       display: inline-block;
       width: 8px; height: 8px;
       margin: 0 0 2px 8px;
       vertical-align: middle;
     }
-    main { flex-direction: column-reverse; align-items: center;
-           padding: 48px 24px 56px; gap: 36px; text-align: left; }
+    main { flex-direction: column; align-items: flex-start;
+           padding: 48px 24px 56px; gap: 32px; }
     .intro { max-width: 100%; }
-    h1 { font-size: 52px; }
-    .role { margin-bottom: 40px; }
-    .blurb { font-size: 21px; margin-bottom: 56px; }
+    h1 { font-size: 48px; }
+    .role { margin-bottom: 32px; }
+    .blurb { margin-bottom: 28px; }
   }
 </style>
 </head>
@@ -190,7 +193,7 @@
 <canvas id="mantas" aria-hidden="true"></canvas>
 
 <header>
-  <a class="brand" href="index.html">TRUMAN MA</a>
+  <a class="brand" href="index.html" aria-current="page">TRUMAN MA</a>
   <nav>
     <a href="publications.html">PUBLICATIONS</a>
     <a href="#">CV</a>
@@ -199,26 +202,28 @@
 </header>
 
 <main>
+  <div class="portrait">
+    <img src="headshot.jpg" alt="Portrait of Truman Ma" width="560" height="784">
+  </div>
+
   <div class="intro">
     <h1>TRUMAN MA</h1>
     <p class="role">PhD Student in Biomedical Sciences &middot; UCSD</p>
-    <p class="blurb">I study&hellip;.</p>
+    <p class="blurb">Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+      Praesent et orci ipsum. Proin viverra nunc vitae accumsan lacinia.
+      Aliquam posuere iaculis mattis.</p>
     <p class="contact">
-      <a href="mailto:matru920@gmail.com">matru920@gmail.com</a>
+      <a class="mail" href="mailto:matru920@gmail.com">matru920@gmail.com</a>
       <span class="sep">&middot;</span>
       <a href="https://www.linkedin.com/in/truman-ma/overlay/contact-info/"
          target="_blank" rel="noopener">Linkedin</a>
     </p>
   </div>
-
-  <div class="portrait">
-    <img src="headshot.jpg" alt="Portrait of Truman Ma" width="560" height="784">
-  </div>
 </main>
 
 <footer></footer>
 
-<script src="mantas.js?v=8" defer></script>
+<script src="mantas.js?v=9" defer></script>
 <script src="nav.js?v=1" defer></script>
 
 </body>
