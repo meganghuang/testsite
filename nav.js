@@ -59,6 +59,53 @@
     if (current) place(current, false);
   });
 
+  /* ---- the blue page marker ----
+     Separate pages mean a CSS transition cannot span the navigation, so the
+     marker is positioned by script instead of drawn on the current link: it is
+     put where the PREVIOUS page's item sits, then moved to this page's item on
+     the next frame, which reads as one dot sliding along the bar. The CSS
+     ::after dot stays as the no-script fallback and is hidden once this runs. */
+  var mark = header.querySelector('[aria-current="page"]');
+  if (mark) {
+    header.classList.add("has-js-dot");
+    var dot = document.createElement("span");
+    dot.className = "nav-dot";
+    dot.setAttribute("aria-hidden", "true");
+    header.appendChild(dot);
+
+    var page = function (el) {
+      var href = el && el.getAttribute("href");
+      if (!href) return null;
+      href = href.split("/").pop().split("#")[0].split("?")[0];
+      return href || "index.html";
+    };
+    var here = location.pathname.split("/").pop() || "index.html";
+    var was = null;
+    try { was = window.sessionStorage.getItem("reef.nav"); } catch (e) {}
+
+    var from = null;
+    if (was && was !== here) {
+      Array.prototype.forEach.call(items, function (el) {
+        if (page(el) === was) from = el;
+      });
+    }
+
+    var putDot = function (el, slide) {
+      var hb = header.getBoundingClientRect(), rb = el.getBoundingClientRect();
+      if (!slide) dot.style.transition = "none";
+      dot.style.left = (rb.left - hb.left + rb.width / 2) + "px";
+      if (!slide) { void dot.offsetWidth; dot.style.transition = ""; }
+    };
+
+    putDot(from || mark, false);
+    dot.style.opacity = "1";
+    if (from) {
+      requestAnimationFrame(function () { putDot(mark, true); });
+    }
+    try { window.sessionStorage.setItem("reef.nav", here); } catch (e) {}
+    window.addEventListener("resize", function () { putDot(mark, false); });
+  }
+
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(function () {
       if (current) place(current, false);
