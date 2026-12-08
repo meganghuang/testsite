@@ -50,10 +50,10 @@
 
   var FRAME = { w: 1155, h: 420 };
   var ART = [
-    { key: "cell",     x: 0,   y: 16,  w: 314, h: 305, sweep: [157, 168, 225] },
-    { key: "receptor", x: 314, y: 131, w: 366, h: 190 },
-    { key: "gun",      x: 103, y: 321, w: 566, h: 99  },
-    { key: "cancer",   x: 680, y: 0,   w: 475, h: 404, sweep: [917, 202, 315] }
+    { key: "cell",     x: 0,   y: 16,  w: 321, h: 312, sweep: [160, 172, 230] },
+    { key: "receptor", x: 313, y: 138, w: 219, h: 129 },
+    { key: "gun",      x: 103, y: 287, w: 566, h: 133 },
+    { key: "cancer",   x: 530, y: 0,   w: 625, h: 404 }
   ];
   var ORDER = ["cell", "receptor", "gun", "cancer"];
 
@@ -64,7 +64,7 @@
   ORDER.forEach(function (k) {
     var im = new Image();
     im.onload = function () { loaded++; paint(); };
-    im.src = "art-" + k + ".png";
+    im.src = "art-" + k + ".png?v=2";
     images[k] = im;
   });
 
@@ -235,23 +235,28 @@
     // n is the slide index, and also how much of the drawing is on show
     var steps = [];
     if (from === 0 && n === 1) {
+      if (shown.cell < 1) steps.push(function () { return draw("cell", 1100); });
       steps.push(function () { return dragPhoto(true); });
-      steps.push(function () { return draw("receptor", 780); });
+      steps.push(function () { return draw("receptor", 700); });
     } else if (from === 1 && n === 2) {
       steps.push(function () { return draw("gun", 700); });
       steps.push(function () { return draw("cancer", 820); });
     } else if (from === 2 && n === 0) {
+      // back to the start means the bare photo again, so the cell goes too
       steps.push(function () { return erase("cancer", 520); });
       steps.push(function () { return erase("gun", 420); });
-      steps.push(function () { return erase("receptor", 460); });
+      steps.push(function () { return erase("receptor", 420); });
+      steps.push(function () { return erase("cell", 560); });
       steps.push(function () { return dragPhoto(false); });
     } else if (from === 1 && n === 0) {
-      steps.push(function () { return erase("receptor", 520); });
+      steps.push(function () { return erase("receptor", 460); });
+      steps.push(function () { return erase("cell", 560); });
       steps.push(function () { return dragPhoto(false); });
     } else if (from === 2 && n === 1) {
       steps.push(function () { return erase("cancer", 520); });
       steps.push(function () { return erase("gun", 420); });
     } else if (from === 0 && n === 2) {
+      if (shown.cell < 1) steps.push(function () { return draw("cell", 900); });
       steps.push(function () { return dragPhoto(true); });
       steps.push(function () { return draw("receptor", 560); });
       steps.push(function () { return draw("gun", 480); });
