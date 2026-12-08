@@ -9,8 +9,6 @@
   :root {
     --bg:        #f0f1f2;
     --accent:    #114bbc;
-    --nav-top:   #9dabc6;
-    --nav-bottom:#afbbd0;
     --sans: "Avenir Next", Avenir, "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --serif: "Times New Roman", Times, serif;
   }
@@ -42,7 +40,6 @@
 
   /* ---------- top bar ---------- */
   header {
-    background: linear-gradient(to bottom, var(--nav-top), var(--nav-bottom));
     height: 77px;
     display: flex;
     align-items: center;
@@ -96,7 +93,7 @@
     height: 36px;
     margin-top: -18px;
     border-radius: 18px;
-    background: rgba(255, 255, 255, .22);
+    background: rgba(0, 0, 0, .055);
     opacity: 0;
     pointer-events: none;
     z-index: 0;
@@ -186,7 +183,7 @@
 
 <footer></footer>
 
-<script src="mantas.js?v=8" defer></script>
+<script src="mantas.js?v=9" defer></script>
 <script src="nav.js?v=1" defer></script>
 
 </body>
