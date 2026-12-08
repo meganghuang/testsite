@@ -49,7 +49,7 @@
 
   var EASE = {
     both:   function (u) { return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; },
-    grab:   function (u) { return u * u * u; },              // hangs, then is flung
+    linear: function (u) { return u; },
     settle: function (u) { return 1 - Math.pow(1 - u, 3); }  // arrives and eases in
   };
 
@@ -78,10 +78,10 @@
 
   var FRAME = { w: 1155, h: 420 };
   var ART = [
-    { key: "cell",     x: 0,   y: 16,  w: 321, h: 312, sweep: [160, 172, 230] },
-    { key: "receptor", x: 313, y: 138, w: 219, h: 129 },
-    { key: "cancer",   x: 530, y: 0,   w: 625, h: 404 },
-    { key: "gun",      x: 103, y: 287, w: 566, h: 133 }
+    { key: "cell",     x: 0,   y: 16,  w: 321, h: 312, passes: 7 },
+    { key: "receptor", x: 313, y: 138, w: 219, h: 129, passes: 5 },
+    { key: "cancer",   x: 530, y: 0,   w: 625, h: 404, passes: 11 },
+    { key: "gun",      x: 103, y: 287, w: 566, h: 133, passes: 10 }
   ];
   var ORDER = ["cell", "receptor", "cancer", "gun"];
 
@@ -97,11 +97,23 @@
   });
 
   var cv = null, cx = null, inner = null, slot = null, photo = null,
-      cursor = null, slides = null, scale = 1;
+      cursor = null, slides = null, scale = 1,
+      mask = null, mk = null, mt = [1];
+
+  /* The spacer of the slide that is actually showing. Reading slide 0's would
+     be wrong once another slide is up: a display:none element measures zero,
+     which collapsed the photo to nothing. */
+  function getSlot() {
+    if (!panel) return null;
+    return panel.querySelector(".slide.is-on .slide__figure") ||
+           (slides && slides.length ? slides[0].querySelector(".slide__figure") : null);
+  }
 
   function layout() {
+    slot = getSlot();
     if (!cv || !slot || !inner) return;
     var ib = inner.getBoundingClientRect(), fb = slot.getBoundingClientRect();
+    if (!fb.width) return;                        // nothing measurable yet
     var s = fb.width / 279;                       // the design's figure width
     scale = s;
     photo.style.left = (fb.left - ib.left) + "px";
@@ -124,6 +136,41 @@
     cv.height = Math.round(box.h * dpr);
     var k = (box.w / FRAME.w) * dpr;
     cx.setTransform(k, 0, 0, k, 0, 0);
+
+    if (!mask) { mask = document.createElement("canvas"); mk = mask.getContext("2d"); }
+    mask.width = cv.width;
+    mask.height = cv.height;
+    mt[0] = k;
+  }
+
+  /* A part is filled in the way you would scribble it: a zig-zag runs back and
+     forth across its box, advancing as the progress grows, and that stroke is
+     the mask. Overshooting the box costs nothing, because compositing the
+     artwork into the stroke keeps only the ink that is actually there. */
+  function scribble(mc, part, v) {
+    var pad = 14;
+    var x0 = part.x - pad, w = part.w + pad * 2;
+    var y0 = part.y - pad, h = part.h + pad * 2;
+    var n = part.passes, half = n * 2;
+    var steps = Math.max(2, Math.ceil(half * v * 6));
+    mc.beginPath();
+    for (var i = 0; i <= steps; i++) {
+      var t = (i / steps) * v;
+      var ph = t * half;
+      var leg = Math.floor(ph), k = ph - leg;
+      // a touch of overshoot at each turn, the way a hand overruns the edge
+      var over = 0.05 * h;
+      var y = (leg % 2 === 0) ? y0 - over + (h + 2 * over) * k
+                              : y0 - over + (h + 2 * over) * (1 - k);
+      var x = x0 + w * t + Math.sin(ph * Math.PI) * (w / half) * 0.12;
+      if (i === 0) mc.moveTo(x, y);
+      else mc.lineTo(x, y);
+    }
+    mc.lineWidth = (w / half) * 1.45;
+    mc.lineCap = "round";
+    mc.lineJoin = "round";
+    mc.strokeStyle = "#000";
+    mc.stroke();
   }
 
   function paint() {
@@ -138,20 +185,20 @@
     for (var i = 0; i < ART.length; i++) {
       var p = ART[i], v = shown[p.key], im = images[p.key];
       if (v <= 0 || !im || !im.complete) continue;
-      cx.save();
-      if (v < 1) {
-        cx.beginPath();
-        if (p.sweep) {                            // swept round, as if drawn
-          var a0 = -Math.PI / 2;
-          cx.moveTo(p.sweep[0], p.sweep[1]);
-          cx.arc(p.sweep[0], p.sweep[1], p.sweep[2], a0, a0 + Math.PI * 2 * v);
-          cx.closePath();
-        } else {                                  // wiped along its length
-          cx.rect(p.x, p.y, p.w * v, p.h);
-        }
-        cx.clip();
+      if (v >= 1) {
+        cx.drawImage(im, p.x, p.y, p.w, p.h);
+        continue;
       }
-      cx.drawImage(im, p.x, p.y, p.w, p.h);
+      if (!mask) continue;
+      mk.setTransform(mt[0], 0, 0, mt[0], 0, 0);
+      mk.clearRect(0, 0, FRAME.w, FRAME.h);
+      mk.globalCompositeOperation = "source-over";
+      scribble(mk, p, v);
+      mk.globalCompositeOperation = "source-in";
+      mk.drawImage(im, p.x, p.y, p.w, p.h);
+      cx.save();
+      cx.setTransform(1, 0, 0, 1, 0, 0);          // the mask is already in device pixels
+      cx.drawImage(mask, 0, 0);
       cx.restore();
     }
     cx.restore();
@@ -164,18 +211,18 @@
   /* ---------- the photo, and the pointer that throws it ---------- */
 
   function offRight() {                           // how far to clear the panel
-    var ib = inner.getBoundingClientRect(), sb = slot.getBoundingClientRect();
+    var ib = inner.getBoundingClientRect(), sb = getSlot().getBoundingClientRect();
     return ib.width - (sb.left - ib.left) + 140;
   }
 
   function placePhoto(p) {
-    // p is 0 at rest and 1 once gone: rightwards steadily, the fall gathering
-    var ib = inner.getBoundingClientRect(), sb = slot.getBoundingClientRect();
+    // p is 0 at rest and 1 once gone: a straight shove down and to the right
+    var ib = inner.getBoundingClientRect(), sb = getSlot().getBoundingClientRect();
     var span = offRight();
-    var drop = ib.height - (sb.top - ib.top) + 110;
-    photo.style.transform = "translate(" + (span * p) + "px," + (drop * p * p) +
-                            "px) rotate(" + (18 * p * p) + "deg)";
-    photo.style.opacity = String(Math.max(0, Math.min(1, (1 - p) * 3.4)));
+    var drop = (ib.height - (sb.top - ib.top)) * 0.45;
+    photo.style.transform = "translate(" + (span * p) + "px," + (drop * p) +
+                            "px) rotate(" + (5 * p) + "deg)";
+    photo.style.opacity = String(Math.max(0, Math.min(1, (1 - p) * 4)));
   }
 
   function followCursor() {
@@ -188,11 +235,11 @@
     if (reduce) { placePhoto(1); return Promise.resolve(); }
     followCursor();
     cursor.style.opacity = "1";
-    return wait(420).then(function () {           // the pointer arrives and takes hold
-      return tween(1700, function (u) {
+    return wait(260).then(function () {           // the pointer arrives and takes hold
+      return tween(430, function (u) {            // then one flat, abrupt shove
         placePhoto(u);
         followCursor();
-      }, EASE.grab);
+      }, EASE.linear);
     }).then(function () {
       cursor.style.opacity = "0";
     });
@@ -228,7 +275,7 @@
 
   /* ---------- the sequence ---------- */
 
-  var gen = 0, playing = false, HOLD = 15000, PAUSE = 750;
+  var gen = 0, playing = false, HOLD = 8000, PAUSE = 750;
 
   function ready(on) {
     if (!photo) return;
@@ -269,7 +316,7 @@
 
   /* ---------- the words ---------- */
 
-  function typeMeta(el) {
+  function typeMeta(el, alive) {
     var lines = (el.getAttribute("data-lines") || "").split("|");
     el.innerHTML = "";
     el.classList.add("is-typing");
@@ -286,6 +333,7 @@
     }
     var total = lines.join("").length, done = 0;
     return tween(Math.max(600, total * 17), function (u) {
+      if (!alive()) return;
       var want = Math.round(u * total);
       if (want === done) return;
       done = want;
@@ -301,40 +349,37 @@
   }
 
   /* ---------- the carousel ----------
-     The slides only carry words now; the drawing runs on its own. */
+     The slides carry only words now; the drawing runs on its own. A click is
+     never turned away or stored: it supersedes whatever swap is in flight. */
 
-  var at = 0, queue = [], QMAX = 4, swapping = false;
+  var at = 0, textGen = 0;
 
   function swapText(from, to, dir) {
+    var g = ++textGen;
     var out = slides[from], into = slides[to];
-    out.classList.add(dir > 0 ? "go-left" : "go-right");
-    return wait(reduce ? 0 : 260).then(function () {
-      out.classList.remove("is-on", "go-left", "go-right");
+    if (out !== into) out.classList.add(dir > 0 ? "go-left" : "go-right");
+    return wait(reduce ? 0 : 240).then(function () {
+      if (g !== textGen) return;
+      for (var i = 0; i < slides.length; i++) {
+        slides[i].classList.remove("is-on", "go-left", "go-right",
+                                   "from-left", "from-right");
+        slides[i].querySelector(".slide__meta").classList.remove("is-typing");
+      }
       into.classList.add("is-on", dir > 0 ? "from-right" : "from-left");
       void into.offsetWidth;                      // force a frame so the entry runs
       into.classList.remove("from-right", "from-left");
       layout();
-      return typeMeta(into.querySelector(".slide__meta"));
+      paint();
+      return typeMeta(into.querySelector(".slide__meta"),
+                      function () { return g === textGen; });
     });
   }
 
-  function pump() {
-    if (swapping || !queue.length || !slides) return;
-    swapping = true;
-    var g = gen;
-    var dir = queue.shift();
+  function go(dir) {
+    if (!slides) return;
     var was = at;
     at = (at + dir + slides.length) % slides.length;
-    swapText(was, at, dir).then(function () {
-      swapping = false;
-      if (g === gen) pump();
-    }, function () { swapping = false; });
-  }
-
-  function go(dir) {
-    if (!slides || queue.length >= QMAX) return;
-    queue.push(dir);
-    pump();
+    swapText(was, at, dir);
   }
 
   /* ---------- wiring ---------- */
@@ -358,10 +403,9 @@
     if (!inner || !cv || !photo || slides.length < 2) return;
     cx = cv.getContext("2d");
 
-    at = 0; queue = []; swapping = false; playing = false;
+    at = 0; textGen++; playing = false;
     shown = { cell: 0, receptor: 0, cancer: 0, gun: 0 };
     wipe = null;
-    slot = slides[0].querySelector(".slide__figure");
     photo.style.transform = "";
     photo.style.opacity = "1";
     layout();
