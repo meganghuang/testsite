@@ -153,26 +153,31 @@
 
   /* ---------- the photo, and the pointer that drags it ---------- */
 
+  /* The pointer takes hold of the photo and throws it away down and to the
+     right: rightwards at a steady rate while the fall accelerates, which is
+     the arc a thrown thing makes. p is 0 at rest and 1 once it has gone. */
+  function placePhoto(p) {
+    if (!photo || !slot) return;
+    var ib = inner.getBoundingClientRect(), sb = slot.getBoundingClientRect();
+    var span = ib.width - (sb.left - ib.left) + 120;
+    var drop = ib.height - (sb.top - ib.top) + 100;
+    photo.style.transform = "translate(" + (span * p) + "px," + (drop * p * p) +
+                            "px) rotate(" + (16 * p * p) + "deg)";
+    photo.style.opacity = String(Math.max(0, Math.min(1, (1 - p) * 3)));
+  }
+
   function dragPhoto(out) {
-    var f = photo;
-    if (!f) return Promise.resolve();
+    if (!photo) return Promise.resolve();
     dragging = true;
-    // measured from the spacer, which never moves, so an inbound drag starts
-    // from the same distance an outbound one ended at
-    var ib0 = inner.getBoundingClientRect(), sb = slot.getBoundingClientRect();
-    var span = ib0.width - (sb.left - ib0.left) + 80;
     if (reduce) {
-      f.style.transform = out ? "translateX(" + span + "px)" : "";
-      f.style.opacity = out ? "0" : "1";
+      placePhoto(out ? 1 : 0);
       dragging = false;
       return Promise.resolve();
     }
     cursor.style.opacity = "1";
-    return tween(760, function (u) {
-      var d = out ? u * span : (1 - u) * span;
-      f.style.transform = "translateX(" + d + "px)";
-      f.style.opacity = String(out ? Math.max(0, 1 - u * 1.15) : Math.min(1, u * 1.6));
-      var fb = f.getBoundingClientRect(), ib = inner.getBoundingClientRect();
+    return tween(820, function (u) {
+      placePhoto(out ? u : 1 - u);
+      var fb = photo.getBoundingClientRect(), ib = inner.getBoundingClientRect();
       cursor.style.left = (fb.left - ib.left + fb.width * 0.82) + "px";
       cursor.style.top = (fb.top - ib.top + fb.height * 0.86) + "px";
     }).then(function () {
@@ -232,54 +237,74 @@
   var at = 0, traced = false;
 
   function toState(from, n, dir) {
-    // n is the slide index, and also how much of the drawing is on show
+    // n is the slide index, and which parts of the drawing are on show
     var steps = [];
+    function cellFirst() {
+      if (shown.cell < 1) steps.push(function () { return draw("cell", 1000); });
+    }
     if (from === 0 && n === 1) {
-      if (shown.cell < 1) steps.push(function () { return draw("cell", 1100); });
-      steps.push(function () { return dragPhoto(true); });
+      cellFirst();
       steps.push(function () { return draw("receptor", 700); });
+      steps.push(function () { return dragPhoto(true); });
     } else if (from === 1 && n === 2) {
-      steps.push(function () { return draw("gun", 700); });
       steps.push(function () { return draw("cancer", 820); });
+      steps.push(function () { return draw("gun", 640); });
     } else if (from === 2 && n === 0) {
       // back to the start means the bare photo again, so the cell goes too
-      steps.push(function () { return erase("cancer", 520); });
       steps.push(function () { return erase("gun", 420); });
+      steps.push(function () { return erase("cancer", 520); });
       steps.push(function () { return erase("receptor", 420); });
       steps.push(function () { return erase("cell", 560); });
       steps.push(function () { return dragPhoto(false); });
     } else if (from === 1 && n === 0) {
+      steps.push(function () { return dragPhoto(false); });
       steps.push(function () { return erase("receptor", 460); });
       steps.push(function () { return erase("cell", 560); });
-      steps.push(function () { return dragPhoto(false); });
     } else if (from === 2 && n === 1) {
-      steps.push(function () { return erase("cancer", 520); });
       steps.push(function () { return erase("gun", 420); });
+      steps.push(function () { return erase("cancer", 520); });
     } else if (from === 0 && n === 2) {
-      if (shown.cell < 1) steps.push(function () { return draw("cell", 900); });
-      steps.push(function () { return dragPhoto(true); });
+      cellFirst();
       steps.push(function () { return draw("receptor", 560); });
-      steps.push(function () { return draw("gun", 480); });
+      steps.push(function () { return dragPhoto(true); });
       steps.push(function () { return draw("cancer", 620); });
+      steps.push(function () { return draw("gun", 480); });
     }
     var chain = swapText(from, n, dir);
     steps.forEach(function (fn) { chain = chain.then(fn); });
     return chain;
   }
 
-  function go(dir) {
-    if (busy || !slides) return;
+  /* Clicks are never turned away: each one is remembered and the sequence
+     plays them out in order, so holding down the arrows runs the whole
+     animation through rather than dropping the steps that arrive mid-stride. */
+  var queue = [], QMAX = 4;
+
+  function pump() {
+    if (busy || !queue.length || !slides) return;
     busy = true;
+    var dir = queue.shift();
     var was = at;
     var n = (at + dir + slides.length) % slides.length;
     at = n;
-    toState(was, n, dir).then(function () { busy = false; },
-                              function () { at = was; busy = false; });
+    toState(was, n, dir).then(function () {
+      busy = false;
+      pump();
+    }, function () {
+      at = was; busy = false; pump();
+    });
+  }
+
+  function go(dir) {
+    if (!slides) return;
+    if (queue.length >= QMAX) return;        // a sensible ceiling on the backlog
+    queue.push(dir);
+    pump();
   }
 
   /* ---------- wiring ---------- */
 
-  var io = null;
+  var io = null, keys = null;
 
   function init() {
     panel = document.querySelector(".work");
@@ -296,22 +321,35 @@
     if (!inner || !cv || slides.length < 2) return;
     cx = cv.getContext("2d");
 
-    at = 0; busy = false; traced = false; dragging = false;
+    at = 0; busy = false; traced = false; dragging = false; queue = [];
     shown = { cell: 0, receptor: 0, gun: 0, cancer: 0 };
     slot = slides[0].querySelector(".slide__figure");
     photo = panel.querySelector(".work__photo");
     if (photo) { photo.style.transform = ""; photo.style.opacity = "1"; }
+    if (slot && photo) placePhoto(0);
     layout();
     paint();
 
     if (prev) prev.addEventListener("click", function () { go(-1); });
     if (next) next.addEventListener("click", function () { go(1); });
-    panel.addEventListener("keydown", function (ev) {
-      if (ev.key === "ArrowLeft") go(-1);
-      else if (ev.key === "ArrowRight") go(1);
-      else return;
+    // left/right or A/D, from anywhere on the page, while the panel is in view
+    if (keys) document.removeEventListener("keydown", keys);
+    keys = function (ev) {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      var el = ev.target, tag = el && el.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" ||
+          (el && el.isContentEditable)) return;
+      var k = ev.key;
+      var back = (k === "ArrowLeft" || k === "a" || k === "A");
+      var fwd = (k === "ArrowRight" || k === "d" || k === "D");
+      if (!back && !fwd) return;
+      if (!panel) return;
+      var r = panel.getBoundingClientRect();
+      if (r.bottom < 60 || r.top > (window.innerHeight || 0) - 60) return;
       ev.preventDefault();
-    });
+      go(back ? -1 : 1);
+    };
+    document.addEventListener("keydown", keys);
 
     window.addEventListener("resize", function () { layout(); paint(); });
 
