@@ -160,6 +160,8 @@
       if (push) history.pushState({ reef: 1 }, "", url);
       window.scrollTo(0, 0);
       syncDot(true);
+      // the swapped-in content may carry the experiences panel
+      if (window.reefWork) window.reefWork();
     });
   }
 
