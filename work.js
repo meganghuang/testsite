@@ -49,7 +49,7 @@
 
   var EASE = {
     both:   function (u) { return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; },
-    linear: function (u) { return u; },
+    grab:   function (u) { return u * u * u; },              // hangs, then is flung
     settle: function (u) { return 1 - Math.pow(1 - u, 3); }  // arrives and eases in
   };
 
@@ -78,10 +78,10 @@
 
   var FRAME = { w: 1155, h: 420 };
   var ART = [
-    { key: "cell",     x: 0,   y: 16,  w: 321, h: 312, passes: 7 },
-    { key: "receptor", x: 313, y: 138, w: 219, h: 129, passes: 5 },
-    { key: "cancer",   x: 530, y: 0,   w: 625, h: 404, passes: 11 },
-    { key: "gun",      x: 103, y: 287, w: 566, h: 133, passes: 10 }
+    { key: "cell",     x: 0,   y: 16,  w: 321, h: 312, passes: 12 },
+    { key: "receptor", x: 313, y: 138, w: 219, h: 129, passes: 8 },
+    { key: "cancer",   x: 530, y: 0,   w: 625, h: 404, passes: 18 },
+    { key: "gun",      x: 103, y: 287, w: 566, h: 133, passes: 16 }
   ];
   var ORDER = ["cell", "receptor", "cancer", "gun"];
 
@@ -159,14 +159,16 @@
       var ph = t * half;
       var leg = Math.floor(ph), k = ph - leg;
       // a touch of overshoot at each turn, the way a hand overruns the edge
-      var over = 0.05 * h;
+      var over = 0.12 * h;
       var y = (leg % 2 === 0) ? y0 - over + (h + 2 * over) * k
                               : y0 - over + (h + 2 * over) * (1 - k);
       var x = x0 + w * t + Math.sin(ph * Math.PI) * (w / half) * 0.12;
       if (i === 0) mc.moveTo(x, y);
       else mc.lineTo(x, y);
     }
-    mc.lineWidth = (w / half) * 1.45;
+    // 1.9x the gap between passes: measured as the point where the zig-zag
+    // covers every last pixel of all four parts, so nothing pops in at the end
+    mc.lineWidth = (w / half) * 1.9;
     mc.lineCap = "round";
     mc.lineJoin = "round";
     mc.strokeStyle = "#000";
@@ -185,7 +187,7 @@
     for (var i = 0; i < ART.length; i++) {
       var p = ART[i], v = shown[p.key], im = images[p.key];
       if (v <= 0 || !im || !im.complete) continue;
-      if (v >= 1) {
+      if (v >= 0.995) {
         cx.drawImage(im, p.x, p.y, p.w, p.h);
         continue;
       }
@@ -216,13 +218,13 @@
   }
 
   function placePhoto(p) {
-    // p is 0 at rest and 1 once gone: a straight shove down and to the right
+    // p is 0 at rest and 1 once gone: rightwards steadily, the fall gathering
     var ib = inner.getBoundingClientRect(), sb = getSlot().getBoundingClientRect();
     var span = offRight();
-    var drop = (ib.height - (sb.top - ib.top)) * 0.45;
-    photo.style.transform = "translate(" + (span * p) + "px," + (drop * p) +
-                            "px) rotate(" + (5 * p) + "deg)";
-    photo.style.opacity = String(Math.max(0, Math.min(1, (1 - p) * 4)));
+    var drop = ib.height - (sb.top - ib.top) + 110;
+    photo.style.transform = "translate(" + (span * p) + "px," + (drop * p * p) +
+                            "px) rotate(" + (18 * p * p) + "deg)";
+    photo.style.opacity = String(Math.max(0, Math.min(1, (1 - p) * 3.4)));
   }
 
   function followCursor() {
@@ -235,11 +237,11 @@
     if (reduce) { placePhoto(1); return Promise.resolve(); }
     followCursor();
     cursor.style.opacity = "1";
-    return wait(260).then(function () {           // the pointer arrives and takes hold
-      return tween(430, function (u) {            // then one flat, abrupt shove
+    return wait(420).then(function () {           // the pointer arrives and takes hold
+      return tween(1700, function (u) {           // then hauls it away and lets go
         placePhoto(u);
         followCursor();
-      }, EASE.linear);
+      }, EASE.grab);
     }).then(function () {
       cursor.style.opacity = "0";
     });
@@ -289,15 +291,15 @@
     ready(false);
     var g = gen;
     var steps = [
-      function () { return draw("cell", 1600); },
+      function () { return draw("cell", 1800); },
       function () { return wait(PAUSE); },
-      function () { return draw("receptor", 950); },
+      function () { return draw("receptor", 1100); },
       function () { return wait(PAUSE); },
       function () { return throwPhoto(); },
       function () { return wait(PAUSE); },
-      function () { return draw("cancer", 1200); },
+      function () { return draw("cancer", 1500); },
       function () { return wait(PAUSE); },
-      function () { return draw("gun", 850); },
+      function () { return draw("gun", 1100); },
       function () { return wait(HOLD); },
       function () { return slideBackAndWipe(); }
     ];
@@ -329,6 +331,7 @@
     if (reduce) {
       spans.forEach(function (s) { s.node.textContent = s.text; });
       el.classList.remove("is-typing");
+      linkify(el);
       return Promise.resolve();
     }
     var total = lines.join("").length, done = 0;
@@ -345,7 +348,34 @@
       });
     }, function (u) { return u; }).then(function () {
       el.classList.remove("is-typing");
+      if (alive()) linkify(el);
     });
+  }
+
+  /* The dates block is typed as plain text, so any link inside it is put back
+     once the typing has finished, from data-link="text|href". */
+  function linkify(el) {
+    var spec = (el.getAttribute("data-link") || "").split("|");
+    if (spec.length !== 2 || !spec[0]) return;
+    var label = spec[0], href = spec[1];
+    var spans = el.getElementsByTagName("span");
+    for (var i = 0; i < spans.length; i++) {
+      var node = spans[i], txt = node.textContent;
+      var cut = txt.indexOf(label);
+      if (cut < 0) continue;
+      var a = document.createElement("a");
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = label;
+      node.textContent = "";
+      if (cut) node.appendChild(document.createTextNode(txt.slice(0, cut)));
+      node.appendChild(a);
+      if (cut + label.length < txt.length) {
+        node.appendChild(document.createTextNode(txt.slice(cut + label.length)));
+      }
+      return;
+    }
   }
 
   /* ---------- the carousel ----------
