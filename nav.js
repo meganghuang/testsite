@@ -73,10 +73,14 @@
     dot.setAttribute("aria-hidden", "true");
     header.appendChild(dot);
 
+    /* Which page an item points at, or null if it points nowhere. The null
+       matters: a placeholder href="#" must not reduce to the empty string and
+       then fall through to the home-page default, or it would answer to the
+       name of whatever page you came from. */
     var page = function (el) {
       var href = el && el.getAttribute("href");
-      if (!href) return null;
-      href = href.split("/").pop().split("#")[0].split("?")[0];
+      if (!href || href.charAt(0) === "#") return null;
+      href = href.split("#")[0].split("?")[0].split("/").pop();
       return href || "index.html";
     };
     var here = location.pathname.split("/").pop() || "index.html";
@@ -85,9 +89,9 @@
 
     var from = null;
     if (was && was !== here) {
-      Array.prototype.forEach.call(items, function (el) {
-        if (page(el) === was) from = el;
-      });
+      for (var j = 0; j < items.length; j++) {     // first match wins
+        if (page(items[j]) === was) { from = items[j]; break; }
+      }
     }
 
     var putDot = function (el, slide) {
