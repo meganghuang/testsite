@@ -119,13 +119,45 @@
       [0.8987, 1.1685],
       [0.9312, 1.2368]
       ],
-      span: 0.172, speed: 32.4, beat: 0.17, starts: [0.712, 0.212], sizes: [1.00, 0.89]
+      span: 0.172, speed: 39.0, beat: 0.17, starts: [0.712, 0.212], sizes: [1.00, 0.89]
     }
   ];
 
+  /* The background must look like one continuous scene while you move between
+     pages, so nothing here is accumulated frame to frame. Every position is a
+     pure function of how long this browsing session has been running and of a
+     seed; both live in sessionStorage, so the next page resumes the same scene
+     at the same instant instead of restarting it. */
+  var store = null;
+  try { store = window.sessionStorage; } catch (e) { store = null; }
+
+  function remember(key, make) {
+    var v = store ? store.getItem(key) : null;
+    if (v === null) {
+      v = String(make());
+      if (store) { try { store.setItem(key, v); } catch (e2) {} }
+    }
+    return Number(v);
+  }
+
+  var EPOCH = remember("reef.epoch", function () { return Date.now(); });
+  var SEED = remember("reef.seed", function () {
+    return Math.floor(Math.random() * 4294967296);
+  });
+
+  function rng(seed) {                        // mulberry32
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   var reduce = window.matchMedia &&
                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var W = 0, H = 0, dpr = 1, rays = [], school = [], last = 0, clock = 0, running = false;
+  var W = 0, H = 0, dpr = 1, rays = [], school = [], clock = 0, running = false;
 
   /* ---------- shape, in units of half a wingspan ----------
      Edge profiles are fifth-order fits to a dorsal-view manta outline:
@@ -276,18 +308,17 @@
     fcanvas.height = canvas.height;
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    var prev = rays, out = [], n = 0;
+    var out = [], n = 0;
     PATHS.forEach(function (P) {
       var knots = P.knots.map(function (k) { return [k[0] * W, k[1] * H]; });
       var poly = buildPolyline(knots);             // one polyline, shared by its rays
       P.starts.forEach(function (st, j) {
-        var old = prev[n];
         out.push({
           poly: poly,
           path: PATHS.indexOf(P),
-          sFrac: old ? old.sFrac : st,
-          s: (old ? old.sFrac : st) * poly.total,
-          phase: old ? old.phase : n * 1.7,
+          start: st,                          // where on the loop this ray began
+          phase0: n * 1.7,
+          s: 0,                               // filled each frame from the clock
           span: Math.max(110, Math.min(280, P.span * W)) * P.sizes[j] * SIZE,
           speed: P.speed,
           beat: P.beat
@@ -297,27 +328,28 @@
     });
     rays = out;
 
-    var L = Math.max(26, FISH.len * W), k = 0;
+    /* Drawn from the seeded generator, so every page builds the same school.
+       Each fish keeps a fixed lane beside the path - the only sideways motion
+       is its own tail stroke - and a slow surge along the path so the school
+       loosens and tightens instead of marching in lockstep. */
+    var rand = rng(SEED), L = Math.max(26, FISH.len * W), k = 0;
     school = [];
     rays.forEach(function (r) {
       if (r.path !== FISH.path) return;
       if (!FISH.size[k]) {
-        FISH.size[k] = FISH.min + Math.floor(Math.random() * (FISH.max - FISH.min + 1));
+        FISH.size[k] = FISH.min + Math.floor(rand() * (FISH.max - FISH.min + 1));
       }
       for (var i = 0; i < FISH.size[k]; i++) {
         school.push({
-          ray:    r,
-          len:    L * (0.78 + Math.random() * 0.50),
-          lag:    r.span * 0.75 + L * (FISH.gap * i + Math.random() * 1.6),
-          side:   FISH.side * W + (Math.random() - 0.5) * 0.055 * W,
-          wander: 0.012 * W,
-          surge:  L * (0.5 + Math.random()),
-          phase:  Math.random() * Math.PI * 2,
-          beat:   1.9 + Math.random() * 0.9,
-          w1:     0.17 + Math.random() * 0.13,
-          w2:     0.41 + Math.random() * 0.22,
-          p1:     Math.random() * Math.PI * 2,
-          p2:     Math.random() * Math.PI * 2
+          ray:   r,
+          len:   L * (0.78 + rand() * 0.50),
+          lag:   r.span * 0.75 + L * (FISH.gap * i + rand() * 1.6),
+          side:  FISH.side * W + (rand() - 0.5) * 0.055 * W,
+          surge: L * (0.25 + rand() * 0.5),
+          drift: 0.30 + rand() * 0.18,         // how quickly that surge cycles
+          phase: rand() * Math.PI * 2,
+          beat:  2.4 + rand() * 1.0,           // tail strokes per second
+          p1:    rand() * Math.PI * 2
         });
       }
       k++;
@@ -329,11 +361,13 @@
   /* ---------- loop ---------- */
 
   function render() {
+    clock = (Date.now() - EPOCH) / 1000;
     ctx.clearRect(0, 0, W, H);
     for (var i = 0; i < rays.length; i++) {
       var r = rays[i];
+      r.s = (r.start * r.poly.total + r.speed * clock) % r.poly.total;
       var p = at(r.poly, r.s);
-      var sn = Math.sin(r.phase);
+      var sn = Math.sin(r.phase0 + r.beat * Math.PI * 2 * clock);
       var f = (sn < 0 ? -1 : 1) * Math.pow(Math.abs(sn), 0.75);  // dwell at full stroke
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -344,46 +378,34 @@
       ctx.restore();
     }
 
-    /* Fish: same polyline as their ray, held a fixed distance behind it and
-       offset to the left, with a slow wander and a surge so the school keeps
-       loosening and tightening instead of marching in step. */
+    /* Fish ride the same polyline as their ray, a fixed distance behind it and
+       a fixed distance to its left, so each one holds its lane and swims
+       straight along the trajectory. */
     fctx.clearRect(0, 0, W, H);
     fctx.fillStyle = FISHCOL;
     for (i = 0; i < school.length; i++) {
       var q = school[i];
-      var fp = at(q.ray.poly, q.ray.s - q.lag + q.surge * Math.sin(clock * 0.6 + q.p1));
-      var off = q.side + q.wander *
-                (Math.sin(clock * q.w1 * 2 * Math.PI + q.p1) +
-                 0.5 * Math.sin(clock * q.w2 * 2 * Math.PI + q.p2));
+      var fp = at(q.ray.poly,
+                  q.ray.s - q.lag + q.surge * Math.sin(clock * q.drift + q.p1));
       fctx.save();
-      fctx.translate(fp.x - Math.sin(fp.heading) * off,
-                     fp.y + Math.cos(fp.heading) * off);
-      fctx.rotate(fp.heading + 0.10 * Math.sin(clock * q.w2 * 2 * Math.PI + q.p2));
+      fctx.translate(fp.x - Math.sin(fp.heading) * q.side,
+                     fp.y + Math.cos(fp.heading) * q.side);
+      fctx.rotate(fp.heading);
       fctx.scale(q.len, q.len);
       fishPath(fctx, 0.085, clock * q.beat * 2 * Math.PI + q.phase);
       fctx.restore();
     }
   }
 
-  function frame(now) {
+  function frame() {
     if (!running) return;
-    var t = now / 1000;
-    clock = t;
-    var dt = Math.min(0.05, last ? t - last : 0.016);
-    last = t;
-    for (var i = 0; i < rays.length; i++) {
-      var r = rays[i];
-      r.s = (r.s + r.speed * dt) % r.poly.total;
-      r.sFrac = r.s / r.poly.total;
-      r.phase += r.beat * Math.PI * 2 * dt;
-    }
     render();
     requestAnimationFrame(frame);
   }
 
   function start() {
     if (running || reduce) return;
-    running = true; last = 0;
+    running = true;
     requestAnimationFrame(frame);
   }
   function stop() { running = false; }
