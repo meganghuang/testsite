@@ -21,8 +21,46 @@
   if (!canvas || !canvas.getContext) return;
   var ctx = canvas.getContext("2d");
 
+  /* The fish sit on their own canvas so they can carry a lighter blur than
+     the rays, and so they paint over them. */
+  var fcanvas = document.getElementById("fish");
+  if (!fcanvas) {
+    fcanvas = document.createElement("canvas");
+    fcanvas.id = "fish";
+    fcanvas.setAttribute("aria-hidden", "true");
+    fcanvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;" +
+                            "z-index:0;pointer-events:none;filter:blur(1.5px)";
+    canvas.parentNode.insertBefore(fcanvas, canvas.nextSibling);
+  }
+  var fctx = fcanvas.getContext("2d");
+
   var SILHOUETTE = "#e2e4ea";       // solid light grey, colour-picked from the page
+  var FISHCOL    = "#ffffff";       // the fish read only where they cross a ray
   var SIZE = 1.18;                  // overall silhouette scale
+
+  /* ---------- the fish schools ----------
+     Small white fish trailing the rays on the second path, a little to its
+     left. They ride the same polyline as those rays at a fixed arc-length lag,
+     so they stay behind their manta instead of drifting away from it. */
+  var FISH = {
+    path:  1,        // index into PATHS
+    size:  [0, 0],   // school sizes, drawn once and kept across resizes
+    min:   6, max: 12,
+    len:   0.0366,   // body length as a fraction of viewport width
+    side:  0.030,    // how far left of the path the school swims
+    gap:   0.55      // spacing along the path, in body lengths
+  };
+
+  /* One continuous closed outline - snout, dorsal, caudal fork, anal fin and
+     back to the snout. A single sub-path, so unlike the manta there is no
+     winding interaction to get wrong. */
+  var BODY = [[0.500, 0.000], [0.420, 0.046], [0.300, 0.079], [0.180, 0.095],
+              [0.060, 0.099], [0.030, 0.152], [-0.075, 0.142], [-0.110, 0.083],
+              [-0.250, 0.051], [-0.380, 0.026],
+              [-0.520, 0.110], [-0.450, 0.000], [-0.520, -0.110],
+              [-0.380, -0.026], [-0.250, -0.049], [-0.130, -0.079],
+              [-0.100, -0.122], [-0.040, -0.099], [0.060, -0.093],
+              [0.180, -0.089], [0.300, -0.071], [0.420, -0.043]];
 
   var PATHS = [
     { // enters lower right, sweeps up across the page, exits past the nav
@@ -84,7 +122,7 @@
 
   var reduce = window.matchMedia &&
                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var W = 0, H = 0, dpr = 1, rays = [], last = 0, running = false;
+  var W = 0, H = 0, dpr = 1, rays = [], school = [], last = 0, clock = 0, running = false;
 
   /* ---------- shape, in units of half a wingspan ----------
      Edge profiles are fifth-order fits to a dorsal-view manta outline:
@@ -152,6 +190,23 @@
     ctx.fill();                                 // single fill: no seams where parts meet
   }
 
+  /* Body in units of its own length, +x towards the snout. `bend` is the
+     amplitude of the swimming wave and `phase` where in the stroke it is;
+     the envelope keeps the snout steady and lets the tail sweep. */
+  function fishPath(c, bend, phase) {
+    var i, x, y, env;
+    c.beginPath();
+    for (i = 0; i < BODY.length; i++) {
+      x = BODY[i][0];
+      env = 0.18 + 0.82 * Math.pow((0.5 - x) / 0.92, 1.7);
+      y = BODY[i][1] + bend * env * Math.sin(2 * Math.PI * 0.55 * (0.5 - x) + phase);
+      if (i === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.closePath();
+    c.fill();
+  }
+
   /* ---------- path sampling ---------- */
 
   // Catmull-Rom through the knots, resampled to a polyline with arc lengths.
@@ -207,6 +262,9 @@
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fcanvas.width = canvas.width;
+    fcanvas.height = canvas.height;
+    fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     var prev = rays, out = [], n = 0;
     PATHS.forEach(function (P) {
@@ -216,6 +274,7 @@
         var old = prev[n];
         out.push({
           poly: poly,
+          path: PATHS.indexOf(P),
           sFrac: old ? old.sFrac : st,
           s: (old ? old.sFrac : st) * poly.total,
           phase: old ? old.phase : n * 1.7,
@@ -227,6 +286,32 @@
       });
     });
     rays = out;
+
+    var L = Math.max(26, FISH.len * W), k = 0;
+    school = [];
+    rays.forEach(function (r) {
+      if (r.path !== FISH.path) return;
+      if (!FISH.size[k]) {
+        FISH.size[k] = FISH.min + Math.floor(Math.random() * (FISH.max - FISH.min + 1));
+      }
+      for (var i = 0; i < FISH.size[k]; i++) {
+        school.push({
+          ray:    r,
+          len:    L * (0.78 + Math.random() * 0.50),
+          lag:    r.span * 0.75 + L * (FISH.gap * i + Math.random() * 1.6),
+          side:   FISH.side * W + (Math.random() - 0.5) * 0.055 * W,
+          wander: 0.012 * W,
+          surge:  L * (0.5 + Math.random()),
+          phase:  Math.random() * Math.PI * 2,
+          beat:   1.9 + Math.random() * 0.9,
+          w1:     0.17 + Math.random() * 0.13,
+          w2:     0.41 + Math.random() * 0.22,
+          p1:     Math.random() * Math.PI * 2,
+          p2:     Math.random() * Math.PI * 2
+        });
+      }
+      k++;
+    });
 
     render();
   }
@@ -248,11 +333,32 @@
       mantaPath(f);
       ctx.restore();
     }
+
+    /* Fish: same polyline as their ray, held a fixed distance behind it and
+       offset to the left, with a slow wander and a surge so the school keeps
+       loosening and tightening instead of marching in step. */
+    fctx.clearRect(0, 0, W, H);
+    fctx.fillStyle = FISHCOL;
+    for (i = 0; i < school.length; i++) {
+      var q = school[i];
+      var fp = at(q.ray.poly, q.ray.s - q.lag + q.surge * Math.sin(clock * 0.6 + q.p1));
+      var off = q.side + q.wander *
+                (Math.sin(clock * q.w1 * 2 * Math.PI + q.p1) +
+                 0.5 * Math.sin(clock * q.w2 * 2 * Math.PI + q.p2));
+      fctx.save();
+      fctx.translate(fp.x - Math.sin(fp.heading) * off,
+                     fp.y + Math.cos(fp.heading) * off);
+      fctx.rotate(fp.heading + 0.10 * Math.sin(clock * q.w2 * 2 * Math.PI + q.p2));
+      fctx.scale(q.len, q.len);
+      fishPath(fctx, 0.075, clock * q.beat * 2 * Math.PI + q.phase);
+      fctx.restore();
+    }
   }
 
   function frame(now) {
     if (!running) return;
     var t = now / 1000;
+    clock = t;
     var dt = Math.min(0.05, last ? t - last : 0.016);
     last = t;
     for (var i = 0; i < rays.length; i++) {
